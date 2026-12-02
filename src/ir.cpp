@@ -274,6 +274,7 @@ void IR::IRGenerator(vector<ASTNode *> statements)
 }
 void IR::printIR()
 {
+    cout << "\n";
     cout << "Program IR:" << endl;
     for (string instruction : instructions)
     {

@@ -131,10 +131,15 @@ Optimization does not change program's orignal behavior
 . Reduce memory usage
 
 -Techniques
-1. Constant Folding
-2. Constant Propogation
+1. Constant Propogation
+2. Constant Folding
 
-6.1 Constant Folding
+
+6.1 Constant Propogation
+Replaces variable or temporary variables with constant values.
+
+
+6.2 Constant Folding
 It evaluates the expression containing constant values in operands.
 For ex:
 declare age : int = 20 + 0 + 9 + 8 + 7;
@@ -153,7 +158,4 @@ t2 = 29
 t3 = 37
 t4 = 44
 age = 44
-
-6.2 Constant Propogation
-Replaces variable or temporary variables with constant values.
 

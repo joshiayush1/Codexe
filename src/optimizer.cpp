@@ -1,96 +1,279 @@
 #include "../include/optimizer.h"
 
+string Optimizer::constantPropagation(string instruction)
+{
+    int equalIndex = string::npos;
+    int operatorIndex = string::npos;
+    int n = instruction.size();
+
+    equalIndex = instruction.find("=");
+    if (instruction.find("+") != string::npos)
+    {
+        operatorIndex = instruction.find("+");
+    }
+    else if (instruction.find("*") != string::npos)
+    {
+        operatorIndex = instruction.find("*");
+    }
+    else if (instruction.find("-") != string::npos)
+    {
+        operatorIndex = instruction.find("-");
+    }
+    else if (instruction.find("/") != string::npos)
+    {
+        operatorIndex = instruction.find("/");
+    }
+
+    string firstvariable;
+    string secondVariable;
+
+    if (operatorIndex == string::npos)
+    {
+        for (int i = equalIndex + 1; i < n; i++)
+        {
+            if (instruction[i] != ' ')
+            {
+                firstvariable += instruction[i];
+            }
+        }
+    }
+    else
+    {
+        for (int i = equalIndex + 1; i < operatorIndex; i++)
+        {
+            if (instruction[i] != ' ')
+            {
+                firstvariable += instruction[i];
+            }
+        }
+        for (int i = operatorIndex + 1; i < n; i++)
+        {
+            if (instruction[i] != ' ')
+            {
+                secondVariable += instruction[i];
+            }
+        }
+    }
+
+    if (variableMap.find(firstvariable) != variableMap.end())
+    {
+        int value = variableMap[firstvariable];
+        size_t pos = equalIndex + 1;
+        size_t len;
+
+        if (operatorIndex == string::npos)
+            len = instruction.size() - pos;
+        else
+            len = operatorIndex - pos;
+
+        instruction.replace(pos, len, to_string(value));
+    }
+
+    if (instruction.find("+") != string::npos)
+    {
+        operatorIndex = instruction.find("+");
+    }
+    else if (instruction.find("*") != string::npos)
+    {
+        operatorIndex = instruction.find("*");
+    }
+    else if (instruction.find("-") != string::npos)
+    {
+        operatorIndex = instruction.find("-");
+    }
+    else if (instruction.find("/") != string::npos)
+    {
+        operatorIndex = instruction.find("/");
+    }
+
+    if (operatorIndex != string::npos)
+    {
+        if (variableMap.find(secondVariable) != variableMap.end())
+        {
+            int value = variableMap[secondVariable];
+            size_t pos = operatorIndex + 1;
+            size_t len = instruction.size() - pos;
+
+            cout << "Before replacement: " << instruction << endl;
+            cout << "Position: " << pos << endl;
+            cout << "Length: " << len << endl;
+            cout << "Replacement value: " << value << endl;
+            instruction.replace(pos, len, to_string(value));
+        }
+    }
+
+    return instruction;
+}
+
 string Optimizer::constantFolding(string instruction, int equalIndex, int operatorIndex)
 {
     int n = instruction.size();
-    string leftOperand; 
+    string leftOperand;
     string rightOperand;
     string result;
 
-    for(int i=equalIndex + 1; i<operatorIndex; i++){
-        if(instruction[i] != ' '){
+    for (int i = equalIndex + 1; i < operatorIndex; i++)
+    {
+        if (instruction[i] != ' ')
+        {
             leftOperand += instruction[i];
         }
     }
-    for(int i=operatorIndex + 1; i<n; i++){
-        if(instruction[i] != ' '){
+    for (int i = operatorIndex + 1; i < n; i++)
+    {
+        if (instruction[i] != ' ')
+        {
             rightOperand += instruction[i];
         }
     }
 
-    int leftConstant;
-    int rightConstant;
-    size_t pos1;
-    size_t pos2;
-    try{
-        leftConstant = stoi(leftOperand, &pos1);
-        rightConstant = stoi(rightOperand, &pos2);
-    }
-    catch(invalid_argument){
-        cout << "Error: Invalid operand. Cannot perform constant folding" << endl;
-        return instruction;
-    }
-    catch(out_of_range){
-        cout << "Error: Constant value is out of integer range" << endl;
+    long long leftConstant;
+    long long rightConstant;
+
+    if (!isInteger(leftOperand) || !isInteger(rightOperand))
+    {
         return instruction;
     }
 
-    if(pos1 != leftOperand.size() || pos2 != rightOperand.size()){
-        cout << "Warning: Non-constant operand. Skipping constant folding." << endl;
-    }
+    leftConstant = stoll(leftOperand);
+    rightConstant = stoll(rightOperand);
 
     int operatorValue = instruction[operatorIndex];
     long long ans = 0;
 
-    if(operatorValue == '/' && rightConstant == 0){
+    if (operatorValue == '/' && rightConstant == 0)
+    {
         cout << "Error: Division by zero. Skipping constant folding" << endl;
         return instruction;
     }
 
-    cout << leftConstant << " " << operatorValue << " " << rightConstant <<endl;
+    // cout << leftConstant << " " << operatorValue << " " << rightConstant << endl;
 
-    if(operatorValue == '+'){
+    if (operatorValue == '+')
+    {
         ans = leftConstant + rightConstant;
-        if(ans > INT_MAX || ans < INT_MIN){
+        if (ans > INT_MAX || ans < INT_MIN)
+        {
             cout << "Error: Arithmetic overflow. Skipping constant folding." << endl;
             return instruction;
         }
     }
-    else if(operatorValue == '-'){
+    else if (operatorValue == '-')
+    {
         ans = leftConstant - rightConstant;
-        if(ans > INT_MAX || ans < INT_MIN){
+        if (ans > INT_MAX || ans < INT_MIN)
+        {
             cout << "Error: Arithmetic overflow. Skipping constant folding." << endl;
             return instruction;
         }
     }
-    else if(operatorValue == '*'){
+    else if (operatorValue == '*')
+    {
         ans = leftConstant * rightConstant;
-        if(ans > INT_MAX || ans < INT_MIN){
+        if (ans > INT_MAX || ans < INT_MIN)
+        {
             cout << "Error: Arithmetic overflow. Skipping constant folding." << endl;
             return instruction;
         }
     }
-    else if(operatorValue == '/'){
+    else if (operatorValue == '/')
+    {
         ans = leftConstant / rightConstant;
-        if(ans > INT_MAX || ans < INT_MIN){
+        if (ans > INT_MAX || ans < INT_MIN)
+        {
             cout << "Error: Arithmetic overflow. Skipping constant folding." << endl;
             return instruction;
         }
     }
 
-    for(int i=0; i<=equalIndex; i++){
+    for (int i = 0; i <= equalIndex; i++)
+    {
         result.push_back(instruction[i]);
     }
 
     result.push_back(' ');
 
     string ansString = to_string(ans);
-    for(int i=0; i<ansString.size(); i++){
+    for (int i = 0; i < ansString.size(); i++)
+    {
         result.push_back(ansString[i]);
     }
 
-    cout << result << endl;
+    // cout << result << endl;
     return result;
+}
+
+bool Optimizer::isInteger(string operand)
+{
+    if (operand.empty())
+    {
+        return false;
+    }
+
+    size_t pos1;
+
+    try
+    {
+        stoll(operand, &pos1);
+        return pos1 == operand.size();
+    }
+    catch (invalid_argument &)
+    {
+        return false;
+    }
+    catch (out_of_range &)
+    {
+        return false;
+    }
+}
+
+void Optimizer::addToMap(string instruction)
+{
+    int equalIndex = string::npos;
+    int n = instruction.size();
+
+    equalIndex = instruction.find("=");
+
+    string variable;
+    string valueString;
+
+    for (int i = 0; i < equalIndex; i++)
+    {
+        if (instruction[i] != ' ')
+        {
+            variable += instruction[i];
+        }
+    }
+    for (int i = equalIndex + 1; i < n; i++)
+    {
+        if (instruction[i] != ' ')
+        {
+            valueString += instruction[i];
+        }
+    }
+
+    if (isInteger(valueString))
+    {
+        int value = stoi(valueString);
+        variableMap[variable] = value;
+    }
+    else
+    {
+        variableMap.erase(variable);
+    }
+
+    return;
+}
+
+void Optimizer::printOptimizedInstruction()
+{
+    cout << "\n";
+    cout << "Optimized IR:" << endl;
+    for (auto it : optimizedInstruction)
+    {
+        cout << it << endl;
+    }
+    return;
 }
 
 void Optimizer::optimize(vector<string> instructions)
@@ -99,31 +282,70 @@ void Optimizer::optimize(vector<string> instructions)
     {
         int equalIndex = string::npos;
         int operatorIndex = string::npos;
-        
+
         equalIndex = instruction.find("=");
 
-        if(instruction.find("+") != string::npos){
+        if (instruction.find("+") != string::npos)
+        {
             operatorIndex = instruction.find("+");
         }
-        else if(instruction.find("*") != string::npos){
+        else if (instruction.find("*") != string::npos)
+        {
             operatorIndex = instruction.find("*");
         }
-        else if(instruction.find("-") != string::npos){
+        else if (instruction.find("-") != string::npos)
+        {
             operatorIndex = instruction.find("-");
         }
-        else if(instruction.find("/") != string::npos){
+        else if (instruction.find("/") != string::npos)
+        {
             operatorIndex = instruction.find("/");
         }
+        string resultInstruction = "";
 
-        if(equalIndex != string::npos && operatorIndex != string::npos){
-            string result = constantFolding(instruction, equalIndex, operatorIndex);
-            optimizedInstruction.push_back(result);
-            continue;
+        // Constant Propogation
+        if (equalIndex != string::npos)
+        {
+            resultInstruction = constantPropagation(instruction);
+            if (resultInstruction.find("+") != string::npos)
+            {
+                operatorIndex = resultInstruction.find("+");
+            }
+            else if (resultInstruction.find("*") != string::npos)
+            {
+                operatorIndex = resultInstruction.find("*");
+            }
+            else if (resultInstruction.find("-") != string::npos)
+            {
+                operatorIndex = resultInstruction.find("-");
+            }
+            else if (resultInstruction.find("/") != string::npos)
+            {
+                operatorIndex = resultInstruction.find("/");
+            }
         }
-        
-        optimizedInstruction.push_back(instruction);
 
-        equalIndex = string::npos;
-        operatorIndex = string::npos;
+        // Constant Folding
+        if (equalIndex != string::npos && operatorIndex != string::npos)
+        {
+            resultInstruction = constantFolding(resultInstruction, equalIndex, operatorIndex);
+        }
+
+        // Add to Map
+        if (equalIndex != string::npos)
+        {
+            addToMap(resultInstruction);
+        }
+
+        if (resultInstruction.empty())
+        {
+            optimizedInstruction.push_back(instruction);
+        }
+        else
+        {
+            optimizedInstruction.push_back(resultInstruction);
+        }
     }
+
+    printOptimizedInstruction();
 }

@@ -1,36 +1,12 @@
-declare age : int = 20;
-declare marks : int = 90;
+declare a : int;
+declare b : int;
 
-declare total : int = age + 10;
-show(total);
+declare t1 : int = a + 0;
+declare t2 : int = b * 1;
+declare t3 : int = a - 0;
+declare t4 : int = b / 1;
 
-age = 25;
-
-declare updated : int = age + 5;
-show(updated);
-
-declare result : int = updated * 2;
-show(result);
-
-declare x : int;
-declare test : int = age + x;
-show(test);
-
-declare zero : int = 0;
-declare div : int = age / zero;
-show(div);
-
-declare max : int = 2147483647;
-declare overflow : int = max + 1;
-show(overflow);
-
-declare a : int = 50;
-declare b : int = 10;
-
-declare sub : int = a - b;
-declare mul : int = a * b;
-declare division : int = a / b;
-
-show(sub);
-show(mul);
-show(division);
+show(t1);
+show(t2);
+show(t3);
+show(t4);

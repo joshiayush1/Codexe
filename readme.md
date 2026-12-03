@@ -134,28 +134,68 @@ Optimization does not change program's orignal behavior
 1. Constant Propogation
 2. Constant Folding
 
+Code:
+declare age : int = 15;
+declare marks : int = 35;
+
+declare add : int;
+add = age + marks;
+
+show(add);
+
 
 6.1 Constant Propogation
 Replaces variable or temporary variables with constant values.
 
+Output:
+. IR Output(Before Optimization)
+age = 15
+marks = 35
+t1 = age + marks
+add = t1
+show add
+
+. After optimization
+age = 15
+marks = 35
+t1 =15+35
+add = t1
+show add
+
 
 6.2 Constant Folding
-It evaluates the expression containing constant values in operands.
-For ex:
-declare age : int = 20 + 0 + 9 + 8 + 7;
+Evaluates the expression containing constant values in operands.
 
 Output:
 . IR Output(Before Optimization)
-t1 = 20 + 0
-t2 = t1 + 9
-t3 = t2 + 8
-t4 = t3 + 7
-age = t4
+age = 15
+marks = 35
+t1 = age + marks
+add = t1
+show add
 
 . After optimization
-t1 = 20
-t2 = 29
-t3 = 37
-t4 = 44
-age = 44
+age = 15
+marks = 35
+t1 = 50
+add =50
+show add
 
+
+6.3 Arithmetic Simplification
+Evaluates the expression containing constant values in operands.
+
+Output:
+. IR Output(Before Optimization)
+age = 15
+marks = 35
+t1 = age + marks
+add = t1
+show add
+
+. After optimization
+age = 15
+marks = 35
+t1 = 50
+add =50
+show add

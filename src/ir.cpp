@@ -42,14 +42,14 @@ string IR::tempCount()
 {
     tempCounter++;
 
-    return "t" + to_string(tempCounter);
+    return "_temp" + to_string(tempCounter);
 }
 
 string IR::labelCount()
 {
     labelCounter++;
 
-    return "L" + to_string(labelCounter);
+    return "_Label" + to_string(labelCounter);
 }
 
 string IR::generateExpressionIR(ASTNode *node)

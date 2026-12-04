@@ -1,12 +1,12 @@
-declare a : int;
-declare b : int;
+declare a : int = 30;
+declare b : int = 20;
+declare result : int = 0;
 
-declare t1 : int = a + 0;
-declare t2 : int = b * 1;
-declare t3 : int = a - 0;
-declare t4 : int = b / 1;
+if (a > b) {
+    result = 100;
+}
+else {
+    result = 200;
+}
 
-show(t1);
-show(t2);
-show(t3);
-show(t4);
+show(result);

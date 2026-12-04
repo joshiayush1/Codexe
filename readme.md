@@ -10,7 +10,7 @@ declare age : int = 25
 For understanding:
 (declare age variable : that is of integer datatype = which is 25)
 
-1. Define the codexe language
+# 1. Define the codexe language
 
 - Define rules for codexe
 Define what are the rules of codexe language
@@ -19,7 +19,7 @@ Like int is a keyword
 
 
 
-2. Lexer (Lexical Analyzer)
+# 2. Lexer (Lexical Analyzer)
 (KEYWORD, NUMBER, IDENTIFIER, OPERATOR, STRING) is our token type.
 
 - Create tokens in order to share it to parser.
@@ -41,7 +41,7 @@ Storing tokens in vector, for further processing
 
 
 
-3. Parser
+# 3. Parser
 Its checks the grammar for codexe language 
 Grammar as in (Declarataion, Expression, etc)
 
@@ -75,7 +75,7 @@ The tree preserves the order of operations: first (4-1=3), then (9*3=27), and fi
 
 
 
-4. Semantic Analysis
+# 4. Semantic Analysis
 
 - Symbol Table
 Symbol table datastructure stores the information about identifiers.
@@ -93,7 +93,7 @@ This makes sure that the code is not only syntactically correct but also meaning
 
 
 
-5. Intermediate Representaion
+# 5. Intermediate Representaion
 Its a simple represntation of program that sits between source AST and machine code.
 
 -Why IR
@@ -120,82 +120,37 @@ destination = operand1 operator operand2
 
 
 
-6. Code Optimization
-Code Optimization is the method that is handled during compilation phase. 
-Its used to improve the generated Intermediate Representations to make program more efficient(saves time for runtime execution).
-Optimization does not change program's orignal behavior
+# 6. Code Optimization
 
--Why used?
-. Reduce unnecessary instructions
-. Reduce execution time
-. Reduce memory usage
+Code Optimization is a phase of compilation that improves the generated Intermediate Representation (IR) to make program execution more efficient.
 
--Techniques
-1. Constant Propogation
+It aims to improve execution performance without changing the original behavior of the program.
+
+**Why is Code Optimization used?**
+- Reduce unnecessary instructions.
+- Reduce execution time.
+- Reduce memory usage.
+
+**Optimization Techniques:**
+1. Constant Propagation
 2. Constant Folding
+3. Algebraic Simplification
+4. Dead Code Elimination
 
-Code:
-declare age : int = 15;
-declare marks : int = 35;
-
-declare add : int;
-add = age + marks;
-
-show(add);
-
-
-6.1 Constant Propogation
-Replaces variable or temporary variables with constant values.
-
-Output:
-. IR Output(Before Optimization)
-age = 15
-marks = 35
-t1 = age + marks
-add = t1
-show add
-
-. After optimization
-age = 15
-marks = 35
-t1 =15+35
-add = t1
-show add
-
+6.1 Constant Propagation
+Replaces variables or temporary variables with their known constant values.
 
 6.2 Constant Folding
-Evaluates the expression containing constant values in operands.
+Evaluates expressions whose operands are constants during compilation.
 
-Output:
-. IR Output(Before Optimization)
-age = 15
-marks = 35
-t1 = age + marks
-add = t1
-show add
+6.3 Algebraic Simplification
+Simplifies expressions by applying mathematical identities involving values such as `0` and `1`.
 
-. After optimization
-age = 15
-marks = 35
-t1 = 50
-add =50
-show add
+Examples:
+- a + 0 = a
+- a - 0 = a
+- a * 1 = a
+- a / 1 = a
+- 0 + a = a
+- 1 * a = a
 
-
-6.3 Arithmetic Simplification
-Evaluates the expression containing constant values in operands.
-
-Output:
-. IR Output(Before Optimization)
-age = 15
-marks = 35
-t1 = age + marks
-add = t1
-show add
-
-. After optimization
-age = 15
-marks = 35
-t1 = 50
-add =50
-show add

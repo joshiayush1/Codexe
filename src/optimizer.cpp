@@ -101,7 +101,7 @@ string Optimizer::constantPropagation(string instruction)
     return instruction;
 }
 
-string Optimizer::alegbricSimplification(string instruction)
+string Optimizer::alegbraicSimplification(string instruction)
 {
     string result;
     bool simplified = false;
@@ -352,6 +352,108 @@ string Optimizer::constantFolding(string instruction)
     return result;
 }
 
+void Optimizer::deadCodeElimination()
+{
+    int n = optimizedInstruction.size();
+
+    // loop for iterating instructions in optimizedInstruction
+    for (int i = n - 1; i >= 0; i--)
+    {
+        string instruction = optimizedInstruction[i];
+        int m = instruction.size();
+        int variableIndex = string::npos;
+
+        // variable from show
+        int showIndex = string::npos;
+        showIndex = instruction.find("show");
+
+        if (showIndex != string::npos)
+        {
+            string temp;
+
+            int leftOpen = instruction.find('(');
+            int rightOpen = instruction.find(')');
+
+            if (leftOpen != string::npos && rightOpen != string::npos)
+            {
+                leftOpen++;
+                temp = instruction.substr(leftOpen, rightOpen - leftOpen);
+            }
+            else
+            {
+                for (int j = showIndex + 5; j < m; j++)
+                {
+                    if (instruction[j] != ' ')
+                    {
+                        temp += instruction[j];
+                    }
+                }
+            }
+
+            liveVariable.push_back(temp);
+            continue;
+        }
+        // variable from assignment
+        int equalIndex = string::npos;
+        equalIndex = instruction.find('=');
+
+        // variable from LHS
+        string LHS;
+        if (equalIndex != string::npos)
+        {
+            for (int j = 0; j < equalIndex; j++)
+            {
+                if (instruction[j] != ' ')
+                {
+                    LHS += instruction[j];
+                }
+            }
+        }
+        cout << endl;
+        auto LHSIndex = find(liveVariable.begin(), liveVariable.end(), LHS);
+        if (LHSIndex == liveVariable.end())
+        {
+            optimizedInstruction.erase(optimizedInstruction.begin() + i);
+            continue;
+        }
+        else
+        {
+            liveVariable.erase(LHSIndex);
+        }
+
+        // variable from RHS
+        string RHS;
+        for (int j = equalIndex + 1; j < m; j++)
+        {
+            char ch = instruction[j];
+            if (isalpha(ch) || isdigit(ch) || ch == '_')
+            {
+                RHS += ch;
+            }
+            else
+            {
+                if (!RHS.empty() && !isInteger(RHS))
+                {
+                    auto RHSIndex = find(liveVariable.begin(), liveVariable.end(), RHS);
+                    if (RHSIndex == liveVariable.end())
+                    {
+                        liveVariable.push_back(RHS);
+                    }
+                }
+                RHS = "";
+            }
+        }
+        if (!RHS.empty() && !isInteger(RHS))
+        {
+            auto RHSIndex = find(liveVariable.begin(), liveVariable.end(), RHS);
+            if (RHSIndex == liveVariable.end())
+            {
+                liveVariable.push_back(RHS);
+            }
+        }
+    }
+}
+
 void Optimizer::addToMap(string instruction)
 {
     int equalIndex = string::npos;
@@ -450,10 +552,10 @@ void Optimizer::optimize(vector<string> instructions)
             }
         }
 
-        // Algebric Simplification
+        // Algebraic Simplification
         if (equalIndex != string::npos && operatorIndex != string::npos)
         {
-            resultInstruction = alegbricSimplification(resultInstruction);
+            resultInstruction = alegbraicSimplification(resultInstruction);
         }
 
         // Constant Folding
@@ -477,6 +579,8 @@ void Optimizer::optimize(vector<string> instructions)
             optimizedInstruction.push_back(resultInstruction);
         }
     }
+
+    deadCodeElimination();
 
     printOptimizedInstruction();
 }

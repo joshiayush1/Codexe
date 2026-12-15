@@ -103,11 +103,12 @@ void IR::generateIfIR(ASTNode *node)
 
     string ifLabel = labelCount();
     string elseLabel;
+    string endLabel = labelCount();
+
     if (else_block != nullptr)
     {
         elseLabel = labelCount();
     }
-    string endLabel = labelCount();
 
     instructions.push_back(
         "if " + leftExp + " " + comparisonOp + " " +
@@ -136,7 +137,6 @@ void IR::generateIfIR(ASTNode *node)
 
     instructions.push_back(endLabel + ":");
 }
-
 void IR::generateForIR(ASTNode *node)
 {
     ASTNode *withinNode = node->right;

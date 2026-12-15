@@ -1,107 +1,646 @@
 #include "../include/optimizer.h"
 
-string Optimizer::constantPropagation(string instruction)
+bool Optimizer::isVariable(string operand)
+{
+    if (operand.empty())
+        return false;
+
+    // Numbers are not variables
+    if (isInteger(operand))
+        return false;
+
+    return true;
+}
+
+bool Optimizer::isInteger(string operand)
+{
+    if (operand.empty())
+    {
+        return false;
+    }
+
+    size_t pos1;
+
+    try
+    {
+        stoi(operand, &pos1);
+        return pos1 == operand.size();
+    }
+    catch (invalid_argument &)
+    {
+        return false;
+    }
+    catch (out_of_range &)
+    {
+        return false;
+    }
+}
+
+void Optimizer::addToMap(string instruction)
 {
     int equalIndex = string::npos;
-    int operatorIndex = string::npos;
     int n = instruction.size();
 
     equalIndex = instruction.find("=");
-    if (instruction.find("+") != string::npos)
+
+    string variable;
+    string valueString;
+
+    for (int i = 0; i < equalIndex; i++)
     {
-        operatorIndex = instruction.find("+");
+        if (instruction[i] != ' ')
+        {
+            variable += instruction[i];
+        }
     }
-    else if (instruction.find("*") != string::npos)
+    for (int i = equalIndex + 1; i < n; i++)
     {
-        operatorIndex = instruction.find("*");
+        if (instruction[i] != ' ')
+        {
+            valueString += instruction[i];
+        }
     }
-    else if (instruction.find("-") != string::npos)
+
+    if (isInteger(valueString))
     {
-        operatorIndex = instruction.find("-");
+        int value = stoi(valueString);
+        variableMap[variable] = value;
     }
-    else if (instruction.find("/") != string::npos)
+    else
     {
-        operatorIndex = instruction.find("/");
+        variableMap.erase(variable);
+    }
+
+    return;
+}
+
+void Optimizer::printOptimizedInstruction()
+{
+    cout << "\n";
+    cout << "Optimized IR:" << endl;
+    for (auto it : optimizedInstruction)
+    {
+        cout << it << endl;
+    }
+    return;
+}
+
+void Optimizer::printExecutableInstruction()
+{
+    cout << "\n";
+    cout << "Executable IR:" << endl;
+    for (auto it : executableInstruction)
+    {
+        cout << it << endl;
+    }
+    return;
+}
+
+void Optimizer::printSimplifiedInstruction()
+{
+    cout << "\n";
+    cout << "Simplified IR:" << endl;
+    for (auto it : simplifiedInstruction)
+    {
+        cout << it << endl;
+    }
+    return;
+}
+
+void Optimizer::addUnique(vector<string> &variables, string variable)
+{
+    if (find(variables.begin(), variables.end(), variable) == variables.end())
+    {
+        variables.push_back(variable);
+    }
+}
+
+int Optimizer::evaluateCondition(string instruction)
+{
+    int ifIndex = string::npos;
+    int gotoIndex = string::npos;
+    int compOpIndex = string::npos;
+
+    ifIndex = instruction.find("if");
+    gotoIndex = instruction.find("goto");
+    int operatorLength = 1;
+
+    if (instruction.find("<=") != string::npos)
+    {
+        compOpIndex = instruction.find("<=");
+        operatorLength = 2;
+    }
+    else if (instruction.find(">=") != string::npos)
+    {
+        compOpIndex = instruction.find(">=");
+        operatorLength = 2;
+    }
+    else if (instruction.find("==") != string::npos)
+    {
+        compOpIndex = instruction.find("==");
+        operatorLength = 2;
+    }
+    else if (instruction.find("!=") != string::npos)
+    {
+        compOpIndex = instruction.find("!=");
+        operatorLength = 2;
+    }
+    else if (instruction.find("<") != string::npos)
+    {
+        compOpIndex = instruction.find("<");
+    }
+    else if (instruction.find(">") != string::npos)
+    {
+        compOpIndex = instruction.find(">");
     }
 
     string firstvariable;
     string secondVariable;
 
-    if (operatorIndex == string::npos)
+    for (int i = ifIndex + 2; i < compOpIndex; i++)
     {
-        for (int i = equalIndex + 1; i < n; i++)
+        if (instruction[i] != ' ')
         {
-            if (instruction[i] != ' ')
-            {
-                firstvariable += instruction[i];
-            }
+            firstvariable += instruction[i];
         }
     }
-    else
+    for (int i = compOpIndex + 2; i < gotoIndex; i++)
     {
-        for (int i = equalIndex + 1; i < operatorIndex; i++)
+        if (instruction[i] != ' ')
         {
-            if (instruction[i] != ' ')
-            {
-                firstvariable += instruction[i];
-            }
-        }
-        for (int i = operatorIndex + 1; i < n; i++)
-        {
-            if (instruction[i] != ' ')
-            {
-                secondVariable += instruction[i];
-            }
+            secondVariable += instruction[i];
         }
     }
 
-    if (variableMap.find(firstvariable) != variableMap.end())
+    if (!isInteger(firstvariable) || !isInteger(secondVariable))
     {
-        int value = variableMap[firstvariable];
-        size_t pos = equalIndex + 1;
-        size_t len;
+        return -1;
+    }
 
-        if (operatorIndex == string::npos)
-            len = instruction.size() - pos;
+    int firstConstant;
+    int secondConstant;
+
+    firstConstant = stoi(firstvariable);
+    secondConstant = stoi(secondVariable);
+
+    string compOperator = instruction.substr(
+        compOpIndex, operatorLength);
+
+    if (compOperator == "<")
+        return firstConstant < secondConstant;
+
+    if (compOperator == ">")
+        return firstConstant > secondConstant;
+
+    if (compOperator == "<=")
+        return firstConstant <= secondConstant;
+
+    if (compOperator == ">=")
+        return firstConstant >= secondConstant;
+
+    if (compOperator == "==")
+        return firstConstant == secondConstant;
+
+    if (compOperator == "!=")
+        return firstConstant != secondConstant;
+
+    return -1;
+}
+
+void Optimizer::markExecutableBlocks()
+{
+    if (blocks.empty())
+    {
+        return;
+    }
+    while (!q.empty())
+    {
+        q.pop();
+    }
+    for (auto &block : blocks)
+    {
+        block.isExecutable = false;
+    }
+
+    blocks[0].isExecutable = true;
+    q.push(0);
+
+    while (!q.empty())
+    {
+
+        int blockIndex = q.front();
+        q.pop();
+
+        BasicBlock &block = blocks[blockIndex];
+
+        // Stop processing if this block has no successors
+        if (block.successors.empty())
+        {
+            continue;
+        }
+
+        // for conditionals
+        string lastInstruction = block.instructions.back();
+
+        int ifIndex = lastInstruction.find("if");
+        int gotoIndex = lastInstruction.find("goto");
+
+        // Conditional block
+        if (ifIndex != string::npos &&
+            gotoIndex != string::npos)
+        {
+            int condition = evaluateCondition(lastInstruction);
+
+            if (condition == 1)
+            {
+                int successorIndex = block.successors[0] - 1;
+
+                if (!blocks[successorIndex].isExecutable)
+                {
+                    blocks[successorIndex].isExecutable = true;
+                    q.push(successorIndex);
+                }
+            }
+            else if (condition == 0)
+            {
+                int successorIndex = block.successors[1] - 1;
+
+                if (!blocks[successorIndex].isExecutable)
+                {
+                    blocks[successorIndex].isExecutable = true;
+                    q.push(successorIndex);
+                }
+            }
+            else // Both branches are executable
+            {
+                for (int successor : block.successors)
+                {
+                    int successorIndex = successor - 1;
+
+                    if (!blocks[successorIndex].isExecutable)
+                    {
+                        blocks[successorIndex].isExecutable = true;
+                        q.push(successorIndex);
+                    }
+                }
+            }
+        }
         else
-            len = operatorIndex - pos;
-
-        instruction.replace(pos, len, to_string(value));
-    }
-
-    if (instruction.find("+") != string::npos)
-    {
-        operatorIndex = instruction.find("+");
-    }
-    else if (instruction.find("*") != string::npos)
-    {
-        operatorIndex = instruction.find("*");
-    }
-    else if (instruction.find("-") != string::npos)
-    {
-        operatorIndex = instruction.find("-");
-    }
-    else if (instruction.find("/") != string::npos)
-    {
-        operatorIndex = instruction.find("/");
-    }
-
-    if (operatorIndex != string::npos)
-    {
-        if (variableMap.find(secondVariable) != variableMap.end())
         {
-            int value = variableMap[secondVariable];
-            size_t pos = operatorIndex + 1;
-            size_t len = instruction.size() - pos;
+            int successorIndex = block.successors[0] - 1;
+
+            if (!blocks[successorIndex].isExecutable)
+            {
+                blocks[successorIndex].isExecutable = true;
+                q.push(successorIndex);
+            }
+        }
+    }
+}
+
+void Optimizer::removeUnreachableBlocks()
+{
+    executableInstruction.clear();
+    for (auto &block : blocks)
+    {
+        if (block.isExecutable == true)
+        {
+            for (auto &instruction : block.instructions)
+            {
+                executableInstruction.push_back(instruction);
+            }
+        }
+    }
+}
+
+void Optimizer::simplifyControlFlow()
+{
+    simplifiedInstruction.clear();
+
+    for (int i = 0; i < executableInstruction.size(); i++)
+    {
+        string instruction = executableInstruction[i];
+
+        // Check conditional instruction
+        if (instruction.find("if") != string::npos)
+        {
+            int condition = evaluateCondition(instruction);
+
+            // Condition is false: remove conditional jump
+            if (condition == 0)
+            {
+                continue;
+            }
+
+            // Condition is true: convert conditional jump to unconditional
+            if (condition == 1)
+            {
+                int gotoIndex = instruction.find("goto");
+
+                string jumpInstruction = instruction.substr(gotoIndex);
+
+                string targetLabel = jumpInstruction.substr(4);
+
+                targetLabel.erase(
+                    remove(targetLabel.begin(), targetLabel.end(), ' '),
+                    targetLabel.end());
+
+                if (i + 1 < executableInstruction.size())
+                {
+                    string nextInstruction = executableInstruction[i + 1];
+
+                    if (nextInstruction.find(targetLabel + ":") == 0)
+                    {
+                        continue;
+                    }
+                }
+
+                simplifiedInstruction.push_back(jumpInstruction);
+                continue;
+            }
+        }
+
+        // Check unconditional goto
+        if (instruction.find("goto") != string::npos)
+        {
+            int gotoIndex = instruction.find("goto");
+
+            string targetLabel = instruction.substr(gotoIndex + 4);
+
+            targetLabel.erase(
+                remove(targetLabel.begin(), targetLabel.end(), ' '),
+                targetLabel.end());
+
+            // Check whether the next instruction is the target label
+            if (i + 1 < executableInstruction.size())
+            {
+                string nextInstruction = executableInstruction[i + 1];
+
+                if (nextInstruction.find(targetLabel + ":") == 0)
+                {
+                    continue;
+                }
+            }
+        }
+
+        simplifiedInstruction.push_back(instruction);
+    }
+}
+
+string Optimizer::constantPropagation(string instruction)
+{
+    int equalIndex = string::npos;
+    int operatorIndex = string::npos;
+    int ifIndex = string::npos;
+    int compOpIndex = string::npos;
+    int gotoIndex = string::npos;
+    int n = instruction.size();
+
+    equalIndex = instruction.find("=");
+    ifIndex = instruction.find("if");
+    gotoIndex = instruction.find("goto");
+
+    if (equalIndex != string::npos && ifIndex == string::npos)
+    {
+        if (instruction.find("+") != string::npos)
+        {
+            operatorIndex = instruction.find("+");
+        }
+        else if (instruction.find("*") != string::npos)
+        {
+            operatorIndex = instruction.find("*");
+        }
+        else if (instruction.find("-") != string::npos)
+        {
+            operatorIndex = instruction.find("-");
+        }
+        else if (instruction.find("/") != string::npos)
+        {
+            operatorIndex = instruction.find("/");
+        }
+
+        string firstvariable;
+        string secondVariable;
+
+        // assignment propogation
+        if (operatorIndex == string::npos)
+        {
+            for (int i = equalIndex + 1; i < n; i++)
+            {
+                if (instruction[i] != ' ')
+                {
+                    firstvariable += instruction[i];
+                }
+            }
+        }
+        else
+        {
+            for (int i = equalIndex + 1; i < operatorIndex; i++)
+            {
+                if (instruction[i] != ' ')
+                {
+                    firstvariable += instruction[i];
+                }
+            }
+            for (int i = operatorIndex + 1; i < n; i++)
+            {
+                if (instruction[i] != ' ')
+                {
+                    secondVariable += instruction[i];
+                }
+            }
+        }
+
+        if (variableMap.find(firstvariable) != variableMap.end())
+        {
+            int value = variableMap[firstvariable];
+            size_t pos = equalIndex + 1;
+            size_t len;
+
+            if (operatorIndex == string::npos)
+                len = instruction.size() - pos;
+            else
+                len = operatorIndex - pos;
 
             instruction.replace(pos, len, to_string(value));
+        }
+
+        // replacing first variable might change operator's index
+        if (instruction.find("+") != string::npos)
+        {
+            operatorIndex = instruction.find("+");
+        }
+        else if (instruction.find("*") != string::npos)
+        {
+            operatorIndex = instruction.find("*");
+        }
+        else if (instruction.find("-") != string::npos)
+        {
+            operatorIndex = instruction.find("-");
+        }
+        else if (instruction.find("/") != string::npos)
+        {
+            operatorIndex = instruction.find("/");
+        }
+
+        if (operatorIndex != string::npos)
+        {
+            if (variableMap.find(secondVariable) != variableMap.end())
+            {
+                int value = variableMap[secondVariable];
+                size_t pos = operatorIndex + 1;
+                size_t len = instruction.size() - pos;
+
+                instruction.replace(pos, len, to_string(value));
+            }
+        }
+    }
+
+    // if propogation
+    if (ifIndex != string::npos)
+    {
+        if (instruction.find("<=") != string::npos)
+        {
+            compOpIndex = instruction.find("<=");
+        }
+        else if (instruction.find(">=") != string::npos)
+        {
+            compOpIndex = instruction.find(">=");
+        }
+        else if (instruction.find("==") != string::npos)
+        {
+            compOpIndex = instruction.find("==");
+        }
+        else if (instruction.find("!=") != string::npos)
+        {
+            compOpIndex = instruction.find("!=");
+        }
+        else if (instruction.find("<") != string::npos)
+        {
+            compOpIndex = instruction.find("<");
+        }
+        else if (instruction.find(">") != string::npos)
+        {
+            compOpIndex = instruction.find(">");
+        }
+
+        string firstvariable;
+        string secondVariable;
+
+        if (compOpIndex != string::npos)
+        {
+            for (int i = ifIndex + 2; i < compOpIndex; i++)
+            {
+                if (instruction[i] != ' ')
+                {
+                    firstvariable += instruction[i];
+                }
+            }
+            size_t operatorLength = 1;
+
+            if (instruction.substr(compOpIndex, 2) == "<=" ||
+                instruction.substr(compOpIndex, 2) == ">=" ||
+                instruction.substr(compOpIndex, 2) == "!=" ||
+                instruction.substr(compOpIndex, 2) == "==")
+            {
+                operatorLength = 2;
+            }
+            for (int i = compOpIndex + operatorLength; i < gotoIndex; i++)
+            {
+                if (instruction[i] != ' ')
+                {
+                    secondVariable += instruction[i];
+                }
+            }
+        }
+
+        if (variableMap.find(firstvariable) != variableMap.end())
+        {
+            int value = variableMap[firstvariable];
+
+            size_t pos = ifIndex + 2;
+
+            while (pos < instruction.size() && instruction[pos] == ' ')
+            {
+                pos++;
+            }
+
+            size_t len = 0;
+
+            while (pos + len < instruction.size() && instruction[pos + len] != ' ')
+            {
+                len++;
+            }
+
+            instruction.replace(pos, len, to_string(value));
+        }
+
+        // replacing first variable might change operator's index
+        if (instruction.find("<=") != string::npos)
+        {
+            compOpIndex = instruction.find("<=");
+        }
+        else if (instruction.find(">=") != string::npos)
+        {
+            compOpIndex = instruction.find(">=");
+        }
+        else if (instruction.find("==") != string::npos)
+        {
+            compOpIndex = instruction.find("==");
+        }
+        else if (instruction.find("!=") != string::npos)
+        {
+            compOpIndex = instruction.find("!=");
+        }
+        else if (instruction.find("<") != string::npos)
+        {
+            compOpIndex = instruction.find("<");
+        }
+        else if (instruction.find(">") != string::npos)
+        {
+            compOpIndex = instruction.find(">");
+        }
+
+        gotoIndex = instruction.find("goto");
+
+        if (compOpIndex != string::npos)
+        {
+            if (variableMap.find(secondVariable) != variableMap.end())
+            {
+                size_t operatorLength = 1;
+
+                if (instruction.substr(compOpIndex, 2) == "<=" ||
+                    instruction.substr(compOpIndex, 2) == ">=" ||
+                    instruction.substr(compOpIndex, 2) == "!=" ||
+                    instruction.substr(compOpIndex, 2) == "==")
+                {
+                    operatorLength = 2;
+                }
+                int value = variableMap[secondVariable];
+
+                size_t pos = compOpIndex + operatorLength;
+
+                while (pos < instruction.size() && instruction[pos] == ' ')
+                {
+                    pos++;
+                }
+
+                size_t len = 0;
+
+                while (pos + len < instruction.size() && instruction[pos + len] != ' ')
+                {
+                    len++;
+                }
+
+                instruction.replace(pos, len, to_string(value));
+            }
         }
     }
 
     return instruction;
 }
 
-string Optimizer::alegbraicSimplification(string instruction)
+string Optimizer::algebraicSimplification(string instruction)
 {
     string result;
     bool simplified = false;
@@ -202,30 +741,6 @@ string Optimizer::alegbraicSimplification(string instruction)
         return result;
     }
     return instruction;
-}
-
-bool Optimizer::isInteger(string operand)
-{
-    if (operand.empty())
-    {
-        return false;
-    }
-
-    size_t pos1;
-
-    try
-    {
-        stoi(operand, &pos1);
-        return pos1 == operand.size();
-    }
-    catch (invalid_argument &)
-    {
-        return false;
-    }
-    catch (out_of_range &)
-    {
-        return false;
-    }
 }
 
 string Optimizer::constantFolding(string instruction)
@@ -352,6 +867,635 @@ string Optimizer::constantFolding(string instruction)
     return result;
 }
 
+void Optimizer::createBasicBlocks()
+{
+    if (!blocks.empty())
+    {
+        blocks[0].isExecutable = true;
+    }
+    int n = optimizedInstruction.size();
+
+    leaders.clear();
+    blocks.clear();
+
+    if (n == 0)
+        return;
+
+    // Finding leaders
+    // Rule 1: First instruction is always a leader
+    leaders.push_back(0);
+
+    for (int i = 0; i < n; i++)
+    {
+        string instruction = optimizedInstruction[i];
+
+        // Rule 2: Jump Target (label)
+        int labelIndex = string::npos;
+        labelIndex = instruction.find("_Label");
+
+        int colonIndex = string::npos;
+        colonIndex = instruction.find(":");
+
+        if (labelIndex != string::npos && colonIndex != string::npos)
+        {
+            leaders.push_back(i);
+        }
+
+        // Rule 3: Instruction immediately after a jump
+        int gotoIndex = instruction.find("goto");
+
+        if (gotoIndex != string::npos && i + 1 < n)
+        {
+            leaders.push_back(i + 1);
+        }
+    }
+    // Sort and remove duplicate leaders
+    sort(leaders.begin(), leaders.end());
+    leaders.erase(
+        unique(leaders.begin(), leaders.end()),
+        leaders.end());
+
+    // Creating blocks
+    for (int i = 0; i < leaders.size(); i++)
+    {
+        BasicBlock block;
+
+        // stroing block id
+        block.BlockId = i + 1;
+
+        int start = leaders[i];
+        int end;
+
+        if (i + 1 < leaders.size())
+        {
+            end = leaders[i + 1] - 1;
+        }
+        else
+        {
+            end = n - 1;
+        }
+
+        // storing instructions
+        for (int j = start; j <= end; j++)
+        {
+            block.instructions.push_back(optimizedInstruction[j]);
+        }
+
+        blocks.push_back(block);
+    }
+
+    // Finding sucessors for blocks
+
+    // One thing to remember: A conditional jump has two possible successors,
+    // and unconditional jump has one,
+    // and a normal block has the next block as its successor (if one exists)
+
+    for (int i = 0; i < blocks.size(); i++)
+    {
+        blocks[i].successors.clear();
+
+        int s = blocks[i].instructions.size();
+
+        if (s == 0)
+            continue;
+
+        string lastInstruction = blocks[i].instructions[s - 1];
+
+        int m = lastInstruction.size();
+
+        // // First: target label (TRUE branch)
+        int ifIndex = string::npos;
+        ifIndex = lastInstruction.find("if");
+
+        int gotoIndex = string::npos;
+        gotoIndex = lastInstruction.find("goto");
+
+        string label;
+
+        if (gotoIndex != string::npos && ifIndex != string::npos)
+        {
+            for (int j = gotoIndex + 4; j < m; j++)
+            {
+
+                if (lastInstruction[j] != ' ')
+                {
+                    label.push_back(lastInstruction[j]);
+                }
+            }
+
+            // possible successor for block containing goto and if
+            if (label != "")
+            {
+                for (int j = 0; j < blocks.size(); j++)
+                {
+                    string firstInstruction = blocks[j].instructions[0];
+                    if (firstInstruction.find(":") != string::npos)
+                    {
+                        string blockLabel = firstInstruction.substr(
+                            0, firstInstruction.find(":"));
+
+                        if (blockLabel == label)
+                        {
+                            blocks[i].successors.push_back(blocks[j].BlockId);
+                        }
+                    }
+                }
+            }
+            // possible successor for block containing condtional goto
+            if (i + 1 < blocks.size())
+            {
+                blocks[i].successors.push_back(blocks[i + 1].BlockId);
+            }
+        }
+
+        // for unconditional goto
+
+        else if (gotoIndex != string::npos && ifIndex == string::npos)
+        {
+            for (int j = gotoIndex + 4; j < m; j++)
+            {
+                if (lastInstruction[j] != ' ')
+                {
+                    label.push_back(lastInstruction[j]);
+                }
+            }
+
+            // only successor for block containing goto
+            if (label != "")
+            {
+                for (int j = 0; j < blocks.size(); j++)
+                {
+                    string firstInstruction = blocks[j].instructions[0];
+
+                    if (firstInstruction.find(":") != string::npos)
+                    {
+                        string blockLabel = firstInstruction.substr(
+                            0, firstInstruction.find(":"));
+
+                        if (blockLabel == label)
+                        {
+                            blocks[i].successors.push_back(blocks[j].BlockId);
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            // Second: fall-through (FALSE branch)
+            if (i + 1 < blocks.size())
+            {
+                blocks[i].successors.push_back(blocks[i + 1].BlockId);
+            }
+        }
+    }
+
+    printBasicBlocks();
+}
+
+void Optimizer::printBasicBlocks()
+{
+    cout << "\n========== BASIC BLOCKS ==========\n";
+
+    for (int i = 0; i < blocks.size(); i++)
+    {
+        cout << "\nB" << blocks[i].BlockId << ":\n";
+
+        // Print instructions
+        for (int j = 0; j < blocks[i].instructions.size(); j++)
+        {
+            cout << "    " << blocks[i].instructions[j] << endl;
+        }
+
+        // Print successors
+        cout << "    Successors: ";
+
+        if (blocks[i].successors.empty())
+        {
+            cout << "None";
+        }
+        else
+        {
+            for (int j = 0; j < blocks[i].successors.size(); j++)
+            {
+                cout << "B" << blocks[i].successors[j];
+
+                if (j != blocks[i].successors.size() - 1)
+                {
+                    cout << ", ";
+                }
+            }
+        }
+
+        cout << endl;
+    }
+
+    cout << "\n==================================\n";
+}
+
+void Optimizer::calculateUseDef()
+{
+    for (int i = 0; i < blocks.size(); i++)
+    {
+        blocks[i].USE.clear();
+        blocks[i].DEF.clear();
+        vector<string> instructions = blocks[i].instructions;
+        int m = instructions.size();
+
+        for (int j = 0; j < m; j++)
+        {
+            string instruction = instructions[j];
+
+            int equalIndex = string::npos;
+            int operatorIndex = string::npos;
+            int ifIndex = string::npos;
+            int showIndex = string::npos;
+            int gotoIndex = string::npos;
+
+            equalIndex = instruction.find("=");
+            ifIndex = instruction.find("if");
+            showIndex = instruction.find("show");
+            gotoIndex = instruction.find("goto");
+            if (instruction.find("+") != string::npos)
+            {
+                operatorIndex = instruction.find("+");
+            }
+            else if (instruction.find("*") != string::npos)
+            {
+                operatorIndex = instruction.find("*");
+            }
+            else if (instruction.find("-") != string::npos)
+            {
+                operatorIndex = instruction.find("-");
+            }
+            else if (instruction.find("/") != string::npos)
+            {
+                operatorIndex = instruction.find("/");
+            }
+
+            // variables in assignment with operator IR
+            if (equalIndex != string::npos && operatorIndex != string::npos)
+            {
+                string firstVar;
+                string opLeftVar;
+                string opRightVar;
+
+                for (int k = 0; k < equalIndex; k++)
+                {
+                    if (instruction[k] != ' ')
+                    {
+                        firstVar += instruction[k];
+                    }
+                }
+
+                for (int k = equalIndex + 1; k < operatorIndex; k++)
+                {
+                    if (instruction[k] != ' ')
+                    {
+                        opLeftVar += instruction[k];
+                    }
+                }
+
+                for (int k = operatorIndex + 1; k < instruction.size(); k++)
+                {
+                    if (instruction[k] != ' ')
+                    {
+                        opRightVar += instruction[k];
+                    }
+                }
+
+                if (isVariable(firstVar))
+                {
+                    blocks[i].DEF.push_back(firstVar);
+                }
+                if (isVariable(opLeftVar))
+                {
+                    bool found = false;
+                    for (int k = 0; k < blocks[i].DEF.size(); k++)
+                    {
+                        // variable not defined
+                        if (opLeftVar == blocks[i].DEF[k])
+                        {
+                            found = true;
+                        }
+                    }
+                    if (found == false &&
+                        find(blocks[i].USE.begin(), blocks[i].USE.end(), opLeftVar) == blocks[i].USE.end())
+                    {
+                        blocks[i].USE.push_back(opLeftVar);
+                    }
+                }
+                if (isVariable(opRightVar))
+                {
+                    bool found = false;
+                    for (int k = 0; k < blocks[i].DEF.size(); k++)
+                    {
+                        // variable not defined
+                        if (opRightVar == blocks[i].DEF[k])
+                        {
+                            found = true;
+                        }
+                    }
+                    if (found == false &&
+                        find(blocks[i].USE.begin(), blocks[i].USE.end(), opRightVar) == blocks[i].USE.end())
+                    {
+                        blocks[i].USE.push_back(opRightVar);
+                    }
+                }
+            }
+            // variables in assignment with no operator and no if IR
+            else if (equalIndex != string::npos && operatorIndex == string::npos && ifIndex == string::npos)
+            {
+                string leftVar;
+                string rightVar;
+
+                for (int k = 0; k < equalIndex; k++)
+                {
+                    if (instruction[k] != ' ')
+                    {
+                        leftVar += instruction[k];
+                    }
+                }
+
+                for (int k = equalIndex + 1; k < instruction.size(); k++)
+                {
+                    if (instruction[k] != ' ')
+                    {
+                        rightVar += instruction[k];
+                    }
+                }
+
+                if (isVariable(leftVar))
+                {
+                    blocks[i].DEF.push_back(leftVar);
+                }
+
+                if (isVariable(rightVar))
+                {
+                    bool found = false;
+                    for (int k = 0; k < blocks[i].DEF.size(); k++)
+                    {
+                        // variable not defined
+                        if (rightVar == blocks[i].DEF[k])
+                        {
+                            found = true;
+                        }
+                    }
+                    if (found == false &&
+                        find(blocks[i].USE.begin(), blocks[i].USE.end(), rightVar) == blocks[i].USE.end())
+                    {
+                        blocks[i].USE.push_back(rightVar);
+                    }
+                }
+            }
+
+            // for variables in if
+            else if (ifIndex != string::npos)
+            {
+                int conditionalOp = string::npos;
+
+                if (instruction.find("<=") != string::npos)
+                {
+                    conditionalOp = instruction.find("<=");
+                }
+                else if (instruction.find(">=") != string::npos)
+                {
+                    conditionalOp = instruction.find(">=");
+                }
+                else if (instruction.find("!=") != string::npos)
+                {
+                    conditionalOp = instruction.find("!=");
+                }
+                else if (instruction.find("==") != string::npos)
+                {
+                    conditionalOp = instruction.find("==");
+                }
+                else if (instruction.find("<") != string::npos)
+                {
+                    conditionalOp = instruction.find("<");
+                }
+                else if (instruction.find(">") != string::npos)
+                {
+                    conditionalOp = instruction.find(">");
+                }
+
+                string leftVar;
+                string rightVar;
+
+                for (int k = ifIndex + 2; k < conditionalOp; k++)
+                {
+                    if (instruction[k] != ' ' && instruction[k] != '=' &&
+                        instruction[k] != '<' && instruction[k] != '>' &&
+                        instruction[k] != '!')
+                    {
+                        leftVar += instruction[k];
+                    }
+                }
+                for (int k = conditionalOp + 1; k < gotoIndex; k++)
+                {
+                    if (instruction[k] != ' ' && instruction[k] != '=' &&
+                        instruction[k] != '<' && instruction[k] != '>' &&
+                        instruction[k] != '!')
+                    {
+                        rightVar += instruction[k];
+                    }
+                }
+
+                if (isVariable(leftVar))
+                {
+                    bool found = false;
+                    for (int k = 0; k < blocks[i].DEF.size(); k++)
+                    {
+                        // variable not defined
+                        if (leftVar == blocks[i].DEF[k])
+                        {
+                            found = true;
+                        }
+                    }
+                    if (found == false &&
+                        find(blocks[i].USE.begin(), blocks[i].USE.end(), leftVar) == blocks[i].USE.end())
+                    {
+                        blocks[i].USE.push_back(leftVar);
+                    }
+                }
+
+                if (isVariable(rightVar))
+                {
+                    bool found = false;
+                    for (int k = 0; k < blocks[i].DEF.size(); k++)
+                    {
+                        // variable not defined
+                        if (rightVar == blocks[i].DEF[k])
+                        {
+                            found = true;
+                        }
+                    }
+                    if (found == false &&
+                        find(blocks[i].USE.begin(), blocks[i].USE.end(), rightVar) == blocks[i].USE.end())
+                    {
+                        blocks[i].USE.push_back(rightVar);
+                    }
+                }
+            }
+
+            // variable in show
+            else if (showIndex != string::npos)
+            {
+                string showVar;
+                for (int k = showIndex + 4; k < instruction.size(); k++)
+                {
+                    if (instruction[k] != ' ' && instruction[k] != '(' && instruction[k] != ')')
+                    {
+                        showVar += instruction[k];
+                    }
+                }
+                if (isVariable(showVar))
+                {
+                    bool found = false;
+                    for (int k = 0; k < blocks[i].DEF.size(); k++)
+                    {
+                        // variable not defined
+                        if (showVar == blocks[i].DEF[k])
+                        {
+                            found = true;
+                        }
+                    }
+                    if (found == false &&
+                        find(blocks[i].USE.begin(), blocks[i].USE.end(), showVar) == blocks[i].USE.end())
+                    {
+                        blocks[i].USE.push_back(showVar);
+                    }
+                }
+            }
+        }
+    }
+    printUseDef();
+}
+
+void Optimizer::printUseDef()
+{
+    cout << "\n========== USE AND DEF ==========\n";
+
+    for (int i = 0; i < blocks.size(); i++)
+    {
+        cout << "\nB" << blocks[i].BlockId << ":\n";
+
+        cout << "    USE: { ";
+        for (int j = 0; j < blocks[i].USE.size(); j++)
+        {
+            cout << blocks[i].USE[j];
+
+            if (j < blocks[i].USE.size() - 1)
+            {
+                cout << ", ";
+            }
+        }
+        cout << " }\n";
+
+        cout << "    DEF: { ";
+        for (int j = 0; j < blocks[i].DEF.size(); j++)
+        {
+            cout << blocks[i].DEF[j];
+
+            if (j < blocks[i].DEF.size() - 1)
+            {
+                cout << ", ";
+            }
+        }
+        cout << " }\n";
+    }
+}
+
+void Optimizer::calculateInOut()
+{
+    bool changed = true;
+    while (changed)
+    {
+        changed = false;
+
+        // Calculate Out
+        // OUT[B] = U IN[Successors(B)]
+        // OUT[B] = Union of all successors of the block
+
+        for (auto &block : blocks)
+        {
+            // temporary vectors
+            vector<string> newOut;
+            vector<string> newIn;
+            for (const auto &successor : block.successors)
+            {
+                for (auto &var : blocks[successor - 1].IN)
+                {
+                    addUnique(newOut, var);
+                }
+            }
+
+            // Calculate In
+            // IN[B] = USE[B] U (OUT[B] - DEF[B])
+
+            newIn = block.USE;
+
+            for (auto &var : newOut)
+            {
+                if (find(block.DEF.begin(), block.DEF.end(), var) == block.DEF.end())
+                {
+                    addUnique(newIn, var);
+                }
+            }
+
+            if (newIn != block.IN || newOut != block.OUT)
+            {
+                changed = true;
+            }
+
+            block.IN = newIn;
+            block.OUT = newOut;
+        }
+    }
+
+    printInOut();
+}
+
+void Optimizer::printInOut()
+{
+    cout << "\n========== LIVE VARIABLE ANALYSIS ==========\n";
+
+    for (const auto &block : blocks)
+    {
+        cout << "\nB" << block.BlockId << ":\n";
+
+        cout << "USE: { ";
+        for (const auto &var : block.USE)
+        {
+            cout << var << " ";
+        }
+        cout << "}\n";
+
+        cout << "DEF: { ";
+        for (const auto &var : block.DEF)
+        {
+            cout << var << " ";
+        }
+        cout << "}\n";
+
+        cout << "IN:  { ";
+        for (const auto &var : block.IN)
+        {
+            cout << var << " ";
+        }
+        cout << "}\n";
+
+        cout << "OUT: { ";
+        for (const auto &var : block.OUT)
+        {
+            cout << var << " ";
+        }
+        cout << "}\n";
+    }
+
+    cout << "\n============================================\n";
+}
+
 void Optimizer::deadCodeElimination()
 {
     int n = optimizedInstruction.size();
@@ -454,118 +1598,54 @@ void Optimizer::deadCodeElimination()
     }
 }
 
-void Optimizer::addToMap(string instruction)
-{
-    int equalIndex = string::npos;
-    int n = instruction.size();
-
-    equalIndex = instruction.find("=");
-
-    string variable;
-    string valueString;
-
-    for (int i = 0; i < equalIndex; i++)
-    {
-        if (instruction[i] != ' ')
-        {
-            variable += instruction[i];
-        }
-    }
-    for (int i = equalIndex + 1; i < n; i++)
-    {
-        if (instruction[i] != ' ')
-        {
-            valueString += instruction[i];
-        }
-    }
-
-    if (isInteger(valueString))
-    {
-        int value = stoi(valueString);
-        variableMap[variable] = value;
-    }
-    else
-    {
-        variableMap.erase(variable);
-    }
-
-    return;
-}
-
-void Optimizer::printOptimizedInstruction()
-{
-    cout << "\n";
-    cout << "Optimized IR:" << endl;
-    for (auto it : optimizedInstruction)
-    {
-        cout << it << endl;
-    }
-    return;
-}
 
 void Optimizer::optimize(vector<string> instructions)
 {
     for (string instruction : instructions)
     {
-        int equalIndex = string::npos;
-        int operatorIndex = string::npos;
-
-        equalIndex = instruction.find("=");
-
-        if (instruction.find("+") != string::npos)
-        {
-            operatorIndex = instruction.find("+");
-        }
-        else if (instruction.find("*") != string::npos)
-        {
-            operatorIndex = instruction.find("*");
-        }
-        else if (instruction.find("-") != string::npos)
-        {
-            operatorIndex = instruction.find("-");
-        }
-        else if (instruction.find("/") != string::npos)
-        {
-            operatorIndex = instruction.find("/");
-        }
         string resultInstruction = "";
 
         // Constant Propogation
-        if (equalIndex != string::npos)
+        resultInstruction = constantPropagation(instruction);
+
+        int equalIndex = string::npos;
+        int ifIndex = string::npos;
+        int operatorIndex = string::npos;
+
+        equalIndex = resultInstruction.find("=");
+        ifIndex = resultInstruction.find("if");
+
+        if (resultInstruction.find("+") != string::npos)
         {
-            resultInstruction = constantPropagation(instruction);
-            if (resultInstruction.find("+") != string::npos)
-            {
-                operatorIndex = resultInstruction.find("+");
-            }
-            else if (resultInstruction.find("*") != string::npos)
-            {
-                operatorIndex = resultInstruction.find("*");
-            }
-            else if (resultInstruction.find("-") != string::npos)
-            {
-                operatorIndex = resultInstruction.find("-");
-            }
-            else if (resultInstruction.find("/") != string::npos)
-            {
-                operatorIndex = resultInstruction.find("/");
-            }
+            operatorIndex = resultInstruction.find("+");
+        }
+        else if (resultInstruction.find("*") != string::npos)
+        {
+            operatorIndex = resultInstruction.find("*");
+        }
+        else if (resultInstruction.find("-") != string::npos)
+        {
+            operatorIndex = resultInstruction.find("-");
+        }
+        else if (resultInstruction.find("/") != string::npos)
+        {
+            operatorIndex = resultInstruction.find("/");
         }
 
         // Algebraic Simplification
-        if (equalIndex != string::npos && operatorIndex != string::npos)
+        if (equalIndex != string::npos && operatorIndex != string::npos && ifIndex == string::npos)
         {
-            resultInstruction = alegbraicSimplification(resultInstruction);
+            resultInstruction = algebraicSimplification(resultInstruction);
         }
 
         // Constant Folding
-        if (equalIndex != string::npos && operatorIndex != string::npos)
+        if (equalIndex != string::npos && operatorIndex != string::npos && ifIndex == string::npos)
         {
             resultInstruction = constantFolding(resultInstruction);
         }
 
         // Add to Map
-        if (equalIndex != string::npos)
+        if (equalIndex != string::npos && ifIndex == string::npos)
         {
             addToMap(resultInstruction);
         }
@@ -580,7 +1660,15 @@ void Optimizer::optimize(vector<string> instructions)
         }
     }
 
-    deadCodeElimination();
+    // deadCodeElimination();
+    createBasicBlocks();
+    calculateUseDef();
+    calculateInOut();
+    markExecutableBlocks();
+    removeUnreachableBlocks();
+    simplifyControlFlow();
 
     printOptimizedInstruction();
+    printExecutableInstruction();
+    printSimplifiedInstruction();
 }

@@ -1,11 +1,13 @@
-declare a : int = 30;
-declare b : int = 20;
+declare a : int;
+declare b : int;
 declare result : int = 0;
 
-if (a > b) {
+if (a > b)
+{
     result = 100;
 }
-else {
+else
+{
     result = 200;
 }
 

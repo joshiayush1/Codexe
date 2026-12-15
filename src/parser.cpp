@@ -615,13 +615,22 @@ ASTNode *Parser::ParseForLoop()
     advance();
 
     if (current >= tokens.size() ||
+        tokens[current].type != TokenType::KEYWORD || tokens[current].value != "declare")
+    {
+        cout << "Error: Expected an keyword" << endl;
+        deleteNode(forNode);
+        return nullptr;
+    }
+
+    advance();
+
+    if (current >= tokens.size() ||
         tokens[current].type != TokenType::IDENTIFIER)
     {
         cout << "Error: Expected an identifier" << endl;
         deleteNode(forNode);
         return nullptr;
     }
-
     string currName = tokens[current].value;
 
     if (sem.reDeclaration(currName, st))

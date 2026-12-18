@@ -30,10 +30,6 @@ int main()
 
     Optimizer opt;
     opt.optimize(ir.getInstructions());
-    cout << opt.evaluateCondition("if 10 > 5 goto _Label1") << endl;
-    cout << opt.evaluateCondition("if 10 < 5 goto _Label1") << endl;
-    cout << opt.evaluateCondition("if 10 == 10 goto _Label1") << endl;
-    cout << opt.evaluateCondition("if a > 5 goto _Label1") << endl;
 
     return 0;
 }

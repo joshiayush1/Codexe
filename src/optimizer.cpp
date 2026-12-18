@@ -317,22 +317,23 @@ void Optimizer::simplifyControlFlow()
 {
     simplifiedInstruction.clear();
 
+    // Step 1: Simplify conditional and unconditional jumps
     for (int i = 0; i < executableInstruction.size(); i++)
     {
         string instruction = executableInstruction[i];
 
-        // Check conditional instruction
+        // Handle conditional jump
         if (instruction.find("if") != string::npos)
         {
             int condition = evaluateCondition(instruction);
 
-            // Condition is false: remove conditional jump
+            // False condition: remove conditional jump
             if (condition == 0)
             {
                 continue;
             }
 
-            // Condition is true: convert conditional jump to unconditional
+            // True condition: convert conditional jump to goto
             if (condition == 1)
             {
                 int gotoIndex = instruction.find("goto");
@@ -345,11 +346,13 @@ void Optimizer::simplifyControlFlow()
                     remove(targetLabel.begin(), targetLabel.end(), ' '),
                     targetLabel.end());
 
+                // If the target is the next instruction,
+                // the jump is unnecessary.
                 if (i + 1 < executableInstruction.size())
                 {
                     string nextInstruction = executableInstruction[i + 1];
 
-                    if (nextInstruction.find(targetLabel + ":") == 0)
+                    if (nextInstruction == targetLabel + ":")
                     {
                         continue;
                     }
@@ -360,7 +363,7 @@ void Optimizer::simplifyControlFlow()
             }
         }
 
-        // Check unconditional goto
+        // Handle unconditional goto
         if (instruction.find("goto") != string::npos)
         {
             int gotoIndex = instruction.find("goto");
@@ -371,12 +374,12 @@ void Optimizer::simplifyControlFlow()
                 remove(targetLabel.begin(), targetLabel.end(), ' '),
                 targetLabel.end());
 
-            // Check whether the next instruction is the target label
+            // Remove goto if the target is the next instruction.
             if (i + 1 < executableInstruction.size())
             {
                 string nextInstruction = executableInstruction[i + 1];
 
-                if (nextInstruction.find(targetLabel + ":") == 0)
+                if (nextInstruction == targetLabel + ":")
                 {
                     continue;
                 }
@@ -384,6 +387,137 @@ void Optimizer::simplifyControlFlow()
         }
 
         simplifiedInstruction.push_back(instruction);
+    }
+
+    // Step 2: Find labels that are still referenced by jumps
+    vector<string> usedLabels;
+
+    for (const string &instruction : simplifiedInstruction)
+    {
+        int gotoIndex = instruction.find("goto");
+
+        if (gotoIndex != string::npos)
+        {
+            string targetLabel = instruction.substr(gotoIndex + 4);
+
+            targetLabel.erase(
+                remove(targetLabel.begin(), targetLabel.end(), ' '),
+                targetLabel.end());
+
+            addUnique(usedLabels, targetLabel);
+        }
+    }
+
+    // Step 3: Remove labels that are no longer referenced
+    vector<string> cleanedInstructions;
+
+    for (const string &instruction : simplifiedInstruction)
+    {
+        // Check whether this instruction is a label
+        if (instruction.find("_Label") == 0 &&
+            instruction.back() == ':')
+        {
+            string label = instruction.substr(0, instruction.size() - 1);
+
+            // Keep only labels referenced by a remaining jump
+            if (find(usedLabels.begin(), usedLabels.end(), label)
+                == usedLabels.end())
+            {
+                continue;
+            }
+        }
+
+        cleanedInstructions.push_back(instruction);
+    }
+
+    simplifiedInstruction = cleanedInstructions;
+
+    // Step 4: Propagate constants into show instructions.
+    // Do this only when no jumps or conditional branches remain.
+    bool hasControlFlow = false;
+
+    for (const string &instruction : simplifiedInstruction)
+    {
+        if (instruction.find("goto") != string::npos ||
+            instruction.find("if") != string::npos)
+        {
+            hasControlFlow = true;
+            break;
+        }
+    }
+
+    if (hasControlFlow)
+    {
+        return;
+    }
+
+    unordered_map<string, string> constants;
+
+    for (string &instruction : simplifiedInstruction)
+    {
+        // Handle assignments
+        int equalIndex = instruction.find("=");
+
+        if (equalIndex != string::npos)
+        {
+            string variable = instruction.substr(0, equalIndex);
+            string value = instruction.substr(equalIndex + 1);
+
+            // Remove spaces
+            variable.erase(
+                remove(variable.begin(), variable.end(), ' '),
+                variable.end());
+
+            value.erase(
+                remove(value.begin(), value.end(), ' '),
+                value.end());
+
+            if (isInteger(value))
+            {
+                constants[variable] = value;
+            }
+            else if (constants.find(value) != constants.end())
+            {
+                constants[variable] = constants[value];
+            }
+            else
+            {
+                constants.erase(variable);
+            }
+        }
+
+        // Handle show
+        int showIndex = instruction.find("show");
+
+        if (showIndex != string::npos)
+        {
+            size_t pos = showIndex + 4;
+
+            while (pos < instruction.size() &&
+                   (instruction[pos] == ' ' || instruction[pos] == '('))
+            {
+                pos++;
+            }
+
+            size_t end = pos;
+
+            while (end < instruction.size() &&
+                   instruction[end] != ')' &&
+                   instruction[end] != ' ')
+            {
+                end++;
+            }
+
+            string variable = instruction.substr(pos, end - pos);
+
+            if (constants.find(variable) != constants.end())
+            {
+                instruction.replace(
+                    pos,
+                    end - pos,
+                    constants[variable]);
+            }
+        }
     }
 }
 
@@ -1498,106 +1632,175 @@ void Optimizer::printInOut()
 
 void Optimizer::deadCodeElimination()
 {
-    int n = optimizedInstruction.size();
+    // Clear previous optimized output
+    optimizedInstruction.clear();
 
-    // loop for iterating instructions in optimizedInstruction
-    for (int i = n - 1; i >= 0; i--)
+    // Process every basic block
+    for (auto &block : blocks)
     {
-        string instruction = optimizedInstruction[i];
-        int m = instruction.size();
-        int variableIndex = string::npos;
+        // Start with variables that are live at the block's exit
+        vector<string> live = block.OUT;
 
-        // variable from show
-        int showIndex = string::npos;
-        showIndex = instruction.find("show");
+        // Store instructions that survive DCE
+        vector<string> newInstructions;
 
-        if (showIndex != string::npos)
+        // Process instructions backwards
+        for (int i = block.instructions.size() - 1; i >= 0; i--)
         {
-            string temp;
+            string instruction = block.instructions[i];
 
-            int leftOpen = instruction.find('(');
-            int rightOpen = instruction.find(')');
+            // Check for assignment operator
+            size_t equalIndex = instruction.find('=');
 
-            if (leftOpen != string::npos && rightOpen != string::npos)
+            bool isAssignment = false;
+
+            if (equalIndex != string::npos)
             {
-                leftOpen++;
-                temp = instruction.substr(leftOpen, rightOpen - leftOpen);
+                // Make sure this is a genuine assignment,
+                // not ==, >=, <= or !=
+                bool leftOperator =
+                    (equalIndex > 0 &&
+                    (instruction[equalIndex - 1] == '=' ||
+                     instruction[equalIndex - 1] == '>' ||
+                     instruction[equalIndex - 1] == '<' ||
+                     instruction[equalIndex - 1] == '!'));
+
+                bool rightOperator =
+                    (equalIndex + 1 < instruction.size() &&
+                     instruction[equalIndex + 1] == '=');
+
+                if (!leftOperator && !rightOperator)
+                {
+                    isAssignment = true;
+                }
+            }
+
+            // Handle genuine assignments
+            if (isAssignment)
+            {
+                // Extract LHS
+                string LHS = instruction.substr(0, equalIndex);
+
+                // Remove spaces from LHS
+                LHS.erase(
+                    remove_if(LHS.begin(), LHS.end(),
+                        [](unsigned char ch)
+                        {
+                            return isspace(ch);
+                        }),
+                    LHS.end()
+                );
+
+                // Check whether LHS is live
+                auto LHSIndex = find(live.begin(), live.end(), LHS);
+
+                // Dead assignment: remove it
+                if (LHSIndex == live.end())
+                {
+                    continue;
+                }
+
+                // Live assignment: its old value is overwritten
+                live.erase(LHSIndex);
+
+                // Extract RHS
+                string RHS = instruction.substr(equalIndex + 1);
+
+                // Extract variables from RHS
+                string variable;
+
+                auto addVariable = [&](const string &var)
+                {
+                    if (var.empty() || isInteger(var))
+                        return;
+
+                    if (find(live.begin(), live.end(), var) == live.end())
+                    {
+                        live.push_back(var);
+                    }
+                };
+
+                for (int j = 0; j < RHS.size(); j++)
+                {
+                    char ch = RHS[j];
+
+                    if (isalnum(static_cast<unsigned char>(ch)) || ch == '_')
+                    {
+                        variable += ch;
+                    }
+                    else
+                    {
+                        addVariable(variable);
+                        variable.clear();
+                    }
+                }
+
+                // Handle the last variable
+                addVariable(variable);
+
+                // Keep the assignment
+                newInstructions.push_back(instruction);
             }
             else
             {
-                for (int j = showIndex + 5; j < m; j++)
+                // Preserve non-assignment instructions
+                newInstructions.push_back(instruction);
+
+                // Extract variable uses from instructions
+                // such as show(x) and if x > y goto _Label1
+                string variable;
+
+                auto addVariable = [&](const string &var)
                 {
-                    if (instruction[j] != ' ')
+                    if (var.empty() || isInteger(var))
+                        return;
+
+                    // Ignore control-flow keywords and label targets
+                    if (var == "if" || var == "goto" ||
+                        var.rfind("_Label", 0) == 0)
                     {
-                        temp += instruction[j];
+                        return;
+                    }
+
+                    if (find(live.begin(), live.end(), var) == live.end())
+                    {
+                        live.push_back(var);
+                    }
+                };
+
+                for (int j = 0; j < instruction.size(); j++)
+                {
+                    char ch = instruction[j];
+
+                    if (isalnum(static_cast<unsigned char>(ch)) || ch == '_')
+                    {
+                        variable += ch;
+                    }
+                    else
+                    {
+                        addVariable(variable);
+                        variable.clear();
                     }
                 }
-            }
 
-            liveVariable.push_back(temp);
-            continue;
-        }
-        // variable from assignment
-        int equalIndex = string::npos;
-        equalIndex = instruction.find('=');
-
-        // variable from LHS
-        string LHS;
-        if (equalIndex != string::npos)
-        {
-            for (int j = 0; j < equalIndex; j++)
-            {
-                if (instruction[j] != ' ')
-                {
-                    LHS += instruction[j];
-                }
+                addVariable(variable);
             }
-        }
-        cout << endl;
-        auto LHSIndex = find(liveVariable.begin(), liveVariable.end(), LHS);
-        if (LHSIndex == liveVariable.end())
-        {
-            optimizedInstruction.erase(optimizedInstruction.begin() + i);
-            continue;
-        }
-        else
-        {
-            liveVariable.erase(LHSIndex);
         }
 
-        // variable from RHS
-        string RHS;
-        for (int j = equalIndex + 1; j < m; j++)
+        // Instructions were processed backwards.
+        // Restore their original order.
+        reverse(newInstructions.begin(), newInstructions.end());
+
+        // Update the basic block
+        block.instructions = newInstructions;
+
+        // Append the optimized block to final IR
+        for (const string &instruction : block.instructions)
         {
-            char ch = instruction[j];
-            if (isalpha(ch) || isdigit(ch) || ch == '_')
-            {
-                RHS += ch;
-            }
-            else
-            {
-                if (!RHS.empty() && !isInteger(RHS))
-                {
-                    auto RHSIndex = find(liveVariable.begin(), liveVariable.end(), RHS);
-                    if (RHSIndex == liveVariable.end())
-                    {
-                        liveVariable.push_back(RHS);
-                    }
-                }
-                RHS = "";
-            }
-        }
-        if (!RHS.empty() && !isInteger(RHS))
-        {
-            auto RHSIndex = find(liveVariable.begin(), liveVariable.end(), RHS);
-            if (RHSIndex == liveVariable.end())
-            {
-                liveVariable.push_back(RHS);
-            }
+            optimizedInstruction.push_back(instruction);
         }
     }
 }
-
 
 void Optimizer::optimize(vector<string> instructions)
 {
@@ -1660,10 +1863,12 @@ void Optimizer::optimize(vector<string> instructions)
         }
     }
 
-    // deadCodeElimination();
     createBasicBlocks();
     calculateUseDef();
     calculateInOut();
+    
+    deadCodeElimination();
+    
     markExecutableBlocks();
     removeUnreachableBlocks();
     simplifyControlFlow();

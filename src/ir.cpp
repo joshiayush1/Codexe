@@ -137,6 +137,7 @@ void IR::generateIfIR(ASTNode *node)
 
     instructions.push_back(endLabel + ":");
 }
+
 void IR::generateForIR(ASTNode *node)
 {
     ASTNode *withinNode = node->right;
@@ -272,6 +273,7 @@ void IR::IRGenerator(vector<ASTNode *> statements)
         }
     }
 }
+
 void IR::printIR()
 {
     cout << "\n";

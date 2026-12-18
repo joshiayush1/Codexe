@@ -1,70 +1,92 @@
+
 #include "../include/headers.h"
+
+struct LoopInfo
+{
+    int start;
+    int end;
+    vector<string> modifiedVariables;
+};
 
 struct BasicBlock
 {
     int BlockId;
+
     vector<string> instructions;
     vector<int> successors;
+    vector<int> predecessors;
 
-    vector<string> USE; // Variables used before being defined within the block
-    vector<string> DEF; // Variables defined within the block
+    // Live variable analysis
+    vector<string> USE;
+    vector<string> DEF;
+    vector<string> IN;
+    vector<string> OUT;
 
-    vector<string> IN;  // Variables live at the entry of the block
-    vector<string> OUT; // Variables live at the exit of the block
-
-    bool isExecutable = false; // Indicates whether the block is reachable during program execution
+    // Conditional analysis
+    bool isExecutable = false;
 };
 
 class Optimizer
 {
 private:
+
+    // IR instructions
     vector<string> optimizedInstruction;
     vector<string> executableInstruction;
     vector<string> simplifiedInstruction;
+
+    // Constant propagation
     unordered_map<string, int> variableMap;
+
+    // Dead code elimination
     vector<string> liveVariable;
 
+    // CFG
     vector<int> leaders;
     vector<BasicBlock> blocks;
     queue<int> q;
 
 public:
-    // IR optimization
+
+    // Basic utilities
     bool isInteger(string operand);
     bool isVariable(string operand);
-    
-    void addToMap(string instruction);
-    string constantPropagation(string instruction);     // replaces variable with their values
-    string algebraicSimplification(string instruction); // simplifies if 0  and 1
-    string constantFolding(string instruction);         // evaluates expressions
 
-    // CFG
-    void createBasicBlocks(); // create blocks for IR
+    // IR optimization
+    void addToMap(string instruction);
+
+    string constantPropagation(string instruction);
+    string algebraicSimplification(string instruction);
+    string constantFolding(string instruction);
+
+    // CFG generation
+    void createBasicBlocks();
     void printBasicBlocks();
 
     // Data-flow analysis
     void addUnique(vector<string> &variables, string variable);
 
-    void calculateUseDef(); // creates use that stores var that are not defined till that instruction, def stores var that are defined
-    void calculateInOut();  // in tells about which varibles are live while entering a block
+    void calculateUseDef();
+    void calculateInOut();
 
     void printUseDef();
     void printInOut();
 
-    // Conditinal analysis
+    // Conditional analysis
     int evaluateCondition(string instruction);
+
     void markExecutableBlocks();
     void removeUnreachableBlocks();
     void simplifyControlFlow();
 
-    // DCE
+    // Dead code elimination
     void deadCodeElimination();
 
-    //Print
+    // Print functions
     void printOptimizedInstruction();
     void printExecutableInstruction();
     void printSimplifiedInstruction();
 
-    //Main Optimization
+    // Main optimization
     void optimize(vector<string> instructions);
 };

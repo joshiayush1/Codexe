@@ -1,10 +1,5 @@
 declare a : int = 10;
-declare b : int = 0;
-declare c : int = 0;
-declare d : int = 0;
+declare b : int = 20;
 
-b = a + 5;
-c = b * 2;
-d = c - 10;
-
-show(d);
+show(a);
+show(b);

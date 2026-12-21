@@ -29,7 +29,6 @@ struct BasicBlock
 class Optimizer
 {
 private:
-
     // IR instructions
     vector<string> optimizedInstruction;
     vector<string> executableInstruction;
@@ -47,7 +46,6 @@ private:
     queue<int> q;
 
 public:
-
     // Basic utilities
     bool isInteger(string operand);
     bool isVariable(string operand);
@@ -55,9 +53,9 @@ public:
     // IR optimization
     void addToMap(string instruction);
 
-    string constantPropagation(string instruction);
-    string algebraicSimplification(string instruction);
-    string constantFolding(string instruction);
+    string constantPropagation(string instruction);     // Replaces variables or temporary variables with their known constant values
+    string algebraicSimplification(string instruction); // Simplifies expressions by applying mathematical identities involving values such as `0` and `1`
+    string constantFolding(string instruction);         // Evaluates expressions whose operands are constants during compilation
 
     // CFG generation
     void createBasicBlocks();
@@ -66,8 +64,10 @@ public:
     // Data-flow analysis
     void addUnique(vector<string> &variables, string variable);
 
-    void calculateUseDef();
-    void calculateInOut();
+    void calculateUseDef(); // USE - variables that are used in BasicBlock before assigning.(RHS)
+                            // DEF - variables that are assigned in a BasicBlock.(LHS)
+    void calculateInOut();  // IN - variables that are live at begining of BasicBlock.
+                            // OUT - variables that are live after BasicBlock.
 
     void printUseDef();
     void printInOut();
@@ -89,4 +89,7 @@ public:
 
     // Main optimization
     void optimize(vector<string> instructions);
+
+    // Return Simplified instructions
+    vector<string> getSimplifiedInstructions();
 };

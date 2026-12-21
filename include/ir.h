@@ -16,7 +16,6 @@ class IR{
     public:
     IR();
 
-    
     string generateExpressionIR(ASTNode* node);
     void printAST(ASTNode* node);
 

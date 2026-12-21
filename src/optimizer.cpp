@@ -420,8 +420,7 @@ void Optimizer::simplifyControlFlow()
             string label = instruction.substr(0, instruction.size() - 1);
 
             // Keep only labels referenced by a remaining jump
-            if (find(usedLabels.begin(), usedLabels.end(), label)
-                == usedLabels.end())
+            if (find(usedLabels.begin(), usedLabels.end(), label) == usedLabels.end())
             {
                 continue;
             }
@@ -588,13 +587,13 @@ string Optimizer::constantPropagation(string instruction)
         if (variableMap.find(firstvariable) != variableMap.end())
         {
             int value = variableMap[firstvariable];
-            size_t pos = equalIndex + 1;
+            size_t pos = equalIndex + 2;
             size_t len;
 
             if (operatorIndex == string::npos)
                 len = instruction.size() - pos;
             else
-                len = operatorIndex - pos;
+                len = operatorIndex - pos - 1;
 
             instruction.replace(pos, len, to_string(value));
         }
@@ -616,7 +615,6 @@ string Optimizer::constantPropagation(string instruction)
         {
             operatorIndex = instruction.find("/");
         }
-
         if (operatorIndex != string::npos)
         {
             if (variableMap.find(secondVariable) != variableMap.end())
@@ -1660,10 +1658,10 @@ void Optimizer::deadCodeElimination()
                 // not ==, >=, <= or !=
                 bool leftOperator =
                     (equalIndex > 0 &&
-                    (instruction[equalIndex - 1] == '=' ||
-                     instruction[equalIndex - 1] == '>' ||
-                     instruction[equalIndex - 1] == '<' ||
-                     instruction[equalIndex - 1] == '!'));
+                     (instruction[equalIndex - 1] == '=' ||
+                      instruction[equalIndex - 1] == '>' ||
+                      instruction[equalIndex - 1] == '<' ||
+                      instruction[equalIndex - 1] == '!'));
 
                 bool rightOperator =
                     (equalIndex + 1 < instruction.size() &&
@@ -1684,12 +1682,11 @@ void Optimizer::deadCodeElimination()
                 // Remove spaces from LHS
                 LHS.erase(
                     remove_if(LHS.begin(), LHS.end(),
-                        [](unsigned char ch)
-                        {
-                            return isspace(ch);
-                        }),
-                    LHS.end()
-                );
+                              [](unsigned char ch)
+                              {
+                                  return isspace(ch);
+                              }),
+                    LHS.end());
 
                 // Check whether LHS is live
                 auto LHSIndex = find(live.begin(), live.end(), LHS);
@@ -1810,6 +1807,7 @@ void Optimizer::optimize(vector<string> instructions)
 
         // Constant Propogation
         resultInstruction = constantPropagation(instruction);
+        cout << "After Constant Prpogation: " << resultInstruction << endl;
 
         int equalIndex = string::npos;
         int ifIndex = string::npos;
@@ -1840,12 +1838,14 @@ void Optimizer::optimize(vector<string> instructions)
         {
             resultInstruction = algebraicSimplification(resultInstruction);
         }
+        cout << "After Algebraic Simplification: " << resultInstruction << endl;
 
         // Constant Folding
         if (equalIndex != string::npos && operatorIndex != string::npos && ifIndex == string::npos)
         {
             resultInstruction = constantFolding(resultInstruction);
         }
+        cout << "After Constant Folding: " << resultInstruction << endl;
 
         // Add to Map
         if (equalIndex != string::npos && ifIndex == string::npos)
@@ -1866,9 +1866,9 @@ void Optimizer::optimize(vector<string> instructions)
     createBasicBlocks();
     calculateUseDef();
     calculateInOut();
-    
+
     deadCodeElimination();
-    
+
     markExecutableBlocks();
     removeUnreachableBlocks();
     simplifyControlFlow();
@@ -1876,4 +1876,9 @@ void Optimizer::optimize(vector<string> instructions)
     printOptimizedInstruction();
     printExecutableInstruction();
     printSimplifiedInstruction();
+}
+
+vector<string> Optimizer::getSimplifiedInstructions()
+{
+    return simplifiedInstruction;
 }

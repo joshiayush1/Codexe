@@ -76,6 +76,8 @@ The tree preserves the order of operations: first (4-1=3), then (9*3=27), and fi
 
 
 # 4. Semantic Analysis
+Semantic Analysis checks meaning of the program.
+This makes sure that the code is not only syntactically correct but also meaningful.
 
 - Symbol Table
 Symbol table datastructure stores the information about identifiers.
@@ -83,10 +85,6 @@ Symbol table datastructure stores the information about identifiers.
 - Why is there a need of symbol table?
 . It tells us if the variable was created previously
 . It stores new variables and their type
-
-- Semantic Analysis
-Semantic Analysis checks meaning of the program.
-This makes sure that the code is not only syntactically correct but also meaningful.
 
 - Note:
 . It should not execute any part of the program while checking
@@ -133,17 +131,33 @@ It aims to improve execution performance without changing the original behavior 
 
 **Optimization Techniques:**
 1. Constant Propagation
-2. Constant Folding
-3. Algebraic Simplification
-4. Dead Code Elimination
+2. Algebraic Simplification
+3. Constant Folding
+4. Control Flow Graph (CFG) Construction
+6. USE and DEF Analysis
+7. Live Variable Analysis
+8. Dead Code Elimination
+9. Executable Block Analysis 
+10. Unreachable Basic Block Removal
+11. Control Flow Simplification
 
 6.1 Constant Propagation
 Replaces variables or temporary variables with their known constant values.
 
-6.2 Constant Folding
-Evaluates expressions whose operands are constants during compilation.
+Example:
+Before:
 
-6.3 Algebraic Simplification
+a = 10
+b = a
+c = b + 5
+
+After:
+
+a = 10
+b = 10
+c = 10 + 5
+
+6.2 Algebraic Simplification
 Simplifies expressions by applying mathematical identities involving values such as `0` and `1`.
 
 Examples:
@@ -154,3 +168,85 @@ Examples:
 - 0 + a = a
 - 1 * a = a
 
+6.3 Constant Folding
+Evaluates expressions whose operands are constants during compilation.
+
+Example:
+Before:
+
+t1 = 10 + 20
+t2 = t1 * 2
+
+After:
+
+t1 = 30
+t2 = 60
+
+6.4 Control Flow Graph (CFG) Construction
+A Control Flow Graph represents the flow of execution within a program.
+
+Codexe divides the generated IR into Basic Blocks. Each Basic Block is a sequence of instructions.
+Each block has its successors so that flow of program is maintained.
+
+**Why CFG is needed?**
+- Understand program execution flow.
+- Identify conditional branches and jumps.
+
+6.5 USE and DEF Analysis
+USE and DEF analysis identifies how variables are used and defined within each Basic Block.
+
+- USE: Variables whose values are read before being defined within the block.
+- DEF: Variables that are assigned values within the block.
+
+6.6 Live Variable Analysis
+Live Variable Analysis determines whether a variable's current value may be needed in the future.
+
+Codexe calculates two sets for each Basic Block:
+
+- IN: Variables that are live when entering the block.
+- OUT: Variables that are live when leaving the block.
+
+- Note:
+The analysis uses the following equations:
+
+OUT[B] = Union of IN sets of all successors
+
+IN[B] = USE[B] ∪ (OUT[B] - DEF[B])
+
+6.7 Dead Code Elimination (DCE)
+Dead Code Elimination removes assignments whose results are never used in the future.
+It helps reduce unnecessary instructions and makes the optimized IR smaller.
+
+Example:
+
+Before:
+
+a = 10
+b = 20
+c = 30
+show a
+
+After:
+
+a = 10
+show a
+
+6.8 Executable Block Analysis
+Executable Block Analysis identifies Basic Blocks that can actually be reached during program execution.
+
+It evaluates conditional branches when their conditions are known constants and determines which execution paths are possible.
+
+6.9 Unreachable Basic Block Removal
+After identifying executable blocks, Codexe removes Basic Blocks that cannot be reached during execution.
+
+This eliminates unnecessary instructions belonging to impossible execution paths.
+
+6.10 Control Flow Simplification
+Control Flow Simplification removes unnecessary jumps and labels and simplifies the remaining execution flow.
+
+It helps produce cleaner and more efficient optimized IR.
+
+- Note:
+After completing these optimization stages, Codexe produces an optimized Intermediate Representation that contains fewer unnecessary instructions and a simplified control flow structure.
+
+This optimized IR is then passed to the Backend for assembly code generation.

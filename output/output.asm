@@ -1,3 +1,2 @@
-section .text
-global main
-main:
+mov DWORD [rbp-4], 10
+mov DWORD [rbp-8], 20

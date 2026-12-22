@@ -147,6 +147,7 @@ void Backend::generateConstant(string instruction, ofstream &file)
 
     ss >> first;
 
+    // check for destination variable
     auto it = stackMap.find(first);
     int offset;
     if (it != stackMap.end())
@@ -161,6 +162,7 @@ void Backend::generateConstant(string instruction, ofstream &file)
     ss >> second;
     ss >> third;
 
+    // generate assembly
     if (second == "=" && isNumber(third))
     {
         file << "mov DWORD [rbp" << offset << "], " << third << endl;
@@ -171,8 +173,142 @@ void Backend::generateConstant(string instruction, ofstream &file)
     }
 }
 
+void Backend::generateVariable(string instruction, ofstream &file)
+{
+    string result;
+
+    stringstream ss(instruction);
+    string first, second, third;
+
+    ss >> first;
+    ss >> second;
+    ss >> third;
+
+    // check for destination variable
+    auto it = stackMap.find(first);
+    int offset;
+    if (it != stackMap.end())
+    {
+        offset = it->second;
+    }
+    else
+    {
+        cout << "Error: Stack location not found for " << first << endl;
+        return;
+    }
+
+    // check for source variable
+    auto it2 = stackMap.find(third);
+    int offset2;
+    if (it2 != stackMap.end())
+    {
+        offset2 = it2->second;
+    }
+    else
+    {
+        cout << "Error: Stack location not found for " << third << endl;
+        return;
+    }
+
+    // generate assembly
+    if (second == "=" && !isNumber(third))
+    {
+        file << "mov eax, DWORD [rbp" << offset2 << "] " << endl;
+        file << "mov DWORD [rbp" << offset << "], " << "eax" << endl;
+    }
+    else
+    {
+        cout << "Invalid variable assignment" << endl;
+    }
+}
+
+void Backend::generateArithmetic(string instruction, ofstream &file)
+{
+    string result;
+
+    stringstream ss(instruction);
+    string first, second, third, fourth, fifth;
+
+    ss >> first;
+    ss >> second;
+    ss >> third;
+    ss >> fourth;
+    ss >> fifth;
+
+    auto it = stackMap.find(first);
+    int offset;
+
+    // check for destination variable
+    if (it != stackMap.end())
+    {
+        offset = it->second;
+    }
+    else
+    {
+        cout << "Error: Stack location not found for " << first << endl;
+        return;
+    }
+    // check for first source variable
+    auto it2 = stackMap.find(third);
+    int offset2;
+    if (it2 != stackMap.end())
+    {
+        offset2 = it2->second;
+    }
+    else
+    {
+        cout << "Error: Stack location not found for " << third << endl;
+        return;
+    }
+    // check for second source variable
+    auto it3 = stackMap.find(fifth);
+    int offset3;
+    if (it3 != stackMap.end())
+    {
+        offset3 = it3->second;
+    }
+    else
+    {
+        cout << "Error: Stack location not found for " << fifth << endl;
+        return;
+    }
+
+    // generate assembly
+    if (second == "=")
+    {
+        if(fourth == "+"){
+            file << "mov eax, DWORD [rbp" << offset2 << "] " << endl;
+            file << "add eax, DWORD [rbp" << offset3 << "] " << endl;
+            file << "mov DWORD [rbp" << offset << "], " << "eax" << endl;
+        }
+        else if(fourth == "-"){
+            file << "mov eax, DWORD [rbp" << offset2 << "] " << endl;
+            file << "sub eax, DWORD [rbp" << offset3 << "] " << endl;
+            file << "mov DWORD [rbp" << offset << "], " << "eax" << endl;
+        }
+        else if(fourth == "*"){
+            file << "mov eax, DWORD [rbp" << offset2 << "] " << endl;
+            file << "imul eax, DWORD [rbp" << offset3 << "] " << endl;
+            file << "mov DWORD [rbp" << offset << "], " << "eax" << endl;
+        }
+        else if(fourth == "/"){
+            file << "mov eax, DWORD [rbp" << offset2 << "] " << endl;
+            file << "cdq" << endl;
+            file << "idiv DWORD [rbp" << offset3 << "] " << endl;
+            file << "mov DWORD [rbp" << offset << "], " << "eax" << endl;
+        }
+    }
+    else
+    {
+        cout << "Invalid arithmetc assignment" << endl;
+    }
+}
+
 void Backend::generateAssembly()
 {
+    printInstructions();
+    allocateStack();
+
     ofstream file("../output/output.asm");
     if (!file.is_open())
     {
@@ -187,6 +323,16 @@ void Backend::generateAssembly()
         if (type == "CONSTANT")
         {
             // Handle Constant Assignments
+            generateConstant(instruction, file);
+        }
+        else if (type == "VARIABLE")
+        {
+            // Handle Variable Assignments
+            generateConstant(instruction, file);
+        }
+        else if (type == "ARITHMETIC")
+        {
+            // Handle Arithmetic Assignments
             generateConstant(instruction, file);
         }
     }

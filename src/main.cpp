@@ -34,10 +34,7 @@ int main()
 
     Backend backend;
     backend.setInstructions(opt.getSimplifiedInstructions());
-    backend.printInstructions();
     backend.generateAssembly();
-    backend.allocateStack();
-    backend.classifyInstruction();
 
     return 0;
 }

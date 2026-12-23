@@ -1,5 +1,2 @@
 declare a : int = 10;
-declare b : int = 20;
-
 show(a);
-show(b);

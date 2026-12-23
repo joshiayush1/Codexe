@@ -62,7 +62,8 @@ void Backend::allocateStack()
         string token;
         while (ss >> token)
         {
-            if (token == "show" || token == "if" || token == "=")
+            if (token == "show" || token == "if" || token == "=" || 
+                token == "+" || token == "-" || token == "*" || token == "/")
             {
                 continue;
             }
@@ -276,22 +277,26 @@ void Backend::generateArithmetic(string instruction, ofstream &file)
     // generate assembly
     if (second == "=")
     {
-        if(fourth == "+"){
+        if (fourth == "+")
+        {
             file << "mov eax, DWORD [rbp" << offset2 << "] " << endl;
             file << "add eax, DWORD [rbp" << offset3 << "] " << endl;
             file << "mov DWORD [rbp" << offset << "], " << "eax" << endl;
         }
-        else if(fourth == "-"){
+        else if (fourth == "-")
+        {
             file << "mov eax, DWORD [rbp" << offset2 << "] " << endl;
             file << "sub eax, DWORD [rbp" << offset3 << "] " << endl;
             file << "mov DWORD [rbp" << offset << "], " << "eax" << endl;
         }
-        else if(fourth == "*"){
+        else if (fourth == "*")
+        {
             file << "mov eax, DWORD [rbp" << offset2 << "] " << endl;
             file << "imul eax, DWORD [rbp" << offset3 << "] " << endl;
             file << "mov DWORD [rbp" << offset << "], " << "eax" << endl;
         }
-        else if(fourth == "/"){
+        else if (fourth == "/")
+        {
             file << "mov eax, DWORD [rbp" << offset2 << "] " << endl;
             file << "cdq" << endl;
             file << "idiv DWORD [rbp" << offset3 << "] " << endl;
@@ -304,37 +309,151 @@ void Backend::generateArithmetic(string instruction, ofstream &file)
     }
 }
 
+void Backend::generateShow(string instruction, ofstream &file)
+{
+    string result;
+
+    stringstream ss(instruction);
+    string first, second;
+
+    ss >> first;
+    ss >> second;
+
+    // check for source variable
+    auto it = stackMap.find(second);
+    int offset;
+    if (!isNumber(second))
+    {
+        if (it != stackMap.end())
+        {
+            offset = it->second;
+        }
+        else
+        {
+            cout << "Error: Stack location not found for " << second << endl;
+            return;
+        }
+    }
+
+    // generate assembly
+    if (first == "show" && isNumber(second))
+    {
+        file << endl; 
+        
+        file << "sub rsp, 32" << endl; // shadaow spacing - reduce the stack pointer by 32 bytes
+        
+        file << "lea rcx, [rel format]" << endl;
+        file << "mov edx, " << second << endl;
+        
+        file << "call printf" << endl;
+        
+        file << "add rsp, 32" << endl; // restores the stack pointer
+    }
+    else if (first == "show" && !isNumber(second))
+    {
+        file << endl; 
+
+        file << "sub rsp, 32" << endl;
+
+        file << "lea rcx, [rel format]" << endl;
+        file << "mov edx, DWORD [rbp" << offset << "] " << endl;
+
+        file << "call printf" << endl;
+
+        file << "add rsp, 32" << endl;
+    }
+    else
+    {
+        cout << "Invalid show" << endl;
+    }
+}
+
 void Backend::generateAssembly()
 {
+    // Step 1: Display and prepare instructions
     printInstructions();
+
+    stackMap.clear();
     allocateStack();
 
+    // Step 2: Calculate variable memory
+    int stackSize = static_cast<int>(stackMap.size()) * 4;
+
+    // Round variable memory to a multiple of 16
+    int frameSize = ((stackSize + 15) / 16) * 16;
+
+    // Step 3: Create assembly file
     ofstream file("../output/output.asm");
+
     if (!file.is_open())
     {
         cout << "Error: Unable to create assembly file" << endl;
         return;
     }
 
+    // Step 4: Data section
+    file << "section .data" << endl;
+    file << "format db \"%d\", 10, 0" << endl;
+    file << endl;
+
+    // Step 5: External function
+    file << "extern printf" << endl;
+    file << endl;
+
+    // Step 6: Text section
+    file << "section .text" << endl;
+    file << "global main" << endl;
+    file << endl;
+
+    // Step 7: Main function
+    file << "main:" << endl;
+
+    // Save previous frame information
+    file << "push rbp" << endl;
+    file << "mov rbp, rsp" << endl;
+
+    // Step 8: Reserve variable memory
+    if (frameSize > 0)
+    {
+        file << "sub rsp, " << frameSize << endl;
+    }
+
+    // Step 9: Generate Codexe instructions
     for (string instruction : instructions)
     {
         string type = classifyInstruction(instruction);
 
         if (type == "CONSTANT")
         {
-            // Handle Constant Assignments
             generateConstant(instruction, file);
         }
         else if (type == "VARIABLE")
         {
-            // Handle Variable Assignments
-            generateConstant(instruction, file);
+            generateVariable(instruction, file);
         }
         else if (type == "ARITHMETIC")
         {
-            // Handle Arithmetic Assignments
-            generateConstant(instruction, file);
+            generateArithmetic(instruction, file);
+        }
+        else if (type == "SHOW")
+        {
+            generateShow(instruction, file);
         }
     }
+
+    // Step 10: Finish main function
+    file << endl;
+    file << "mov eax, 0" << endl;
+
+    // Restore previous stack position
+    file << "mov rsp, rbp" << endl;
+    file << "pop rbp" << endl;
+
+    // Return to Windows
+    file << "ret" << endl;
+
+    // Step 11: Close file
     file.close();
+
+    cout << "\nAssembly file generated successfully!" << endl;
 }

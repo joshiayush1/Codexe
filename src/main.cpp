@@ -17,6 +17,7 @@
 #include "../include/ir.h"
 #include "../include/optimizer.h"
 #include "../include/backend.h"
+#include "../include/compiler.h"
 
 int main()
 {
@@ -36,5 +37,8 @@ int main()
     backend.setInstructions(opt.getSimplifiedInstructions());
     backend.generateAssembly();
 
+    Compiler compiler;
+    compiler.compile();
+     
     return 0;
 }
